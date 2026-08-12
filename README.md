@@ -1,39 +1,22 @@
-# pokemmo
+# 宝可梦全图鉴
 
-#### 介绍
-{**以下是 Gitee 平台说明，您可以替换此简介**
-Gitee 是 OSCHINA 推出的基于 Git 的代码托管平台（同时支持 SVN）。专为开发者提供稳定、高效、安全的云端软件开发协作平台
-无论是个人、团队、或是企业，都能够用 Gitee 实现代码托管、项目管理、协作开发。企业项目请看 [https://gitee.com/enterprises](https://gitee.com/enterprises)}
+使用本地服务器打开 `index.html` 后，可以在手机或电脑浏览器中选择“安装应用/添加到主屏幕”，安装成独立软件窗口。捕获状态保存在当前浏览器本地，不需要登录。
 
-#### 软件架构
-软件架构说明
+当前页面已完成查询、编号/名称搜索、已获得/未获得筛选、本地标记和离线缓存。主界面数据位于 `pokemon-data.js`，来自 `全图鉴.xlsx`，共 290 条，严格按照关都、城都、丰缘、神奥、合众五个工作表的顺序排列；副界面的进化候选数据位于 `all-pokemon-data.js`，共 602 条。
 
+软件支持多个本地账号档案。点击“新账号”并输入名称即可创建，每个账号的捕获进度互相独立。宝可梦图片按图鉴编号自动加载，首次联网后会由浏览器缓存；没有图片或编号异常时会显示占位图。
 
-#### 安装教程
+左侧可以切换“主界面”和“副界面”。主界面记录实际捕获状态；捕获精灵后，程序会通过标准进化链把还未捕获、且在当前图鉴中的进化形态加入副界面的“未确认”板块。首次查询进化链需要联网，结果会缓存在本机。
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+图片下载脚本为 `download-images.ps1`。网络可用时，在 `PokemonDex` 目录运行该脚本即可将图片保存到 `images` 文件夹；页面会优先使用本地图片，打包软件时也会将 `images` 一并打包。
 
-#### 使用说明
+## 打包 Windows EXE
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+需要先安装 Node.js 18 或更高版本，然后在本文件夹打开终端执行：
 
-#### 参与贡献
+```bash
+npm install
+npm run build
+```
 
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
-
-
-#### 特技
-
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+打包完成后，安装程序位于 `dist` 文件夹内，文件名类似 `宝可梦全图鉴 Setup 1.0.0.exe`。安装后可以从桌面快捷方式启动。

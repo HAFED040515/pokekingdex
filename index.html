@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f7f8fc" />
+  <meta name="description" content="宝可梦全图鉴查询与捕获标记工具" />
+  <link rel="manifest" href="manifest.json" />
+  <title>宝可梦全图鉴</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="bg-decor" aria-hidden="true"><img src="images/025.png" class="bg-mon bg-1" alt="" /><img src="images/001.png" class="bg-mon bg-2" alt="" /><img src="images/004.png" class="bg-mon bg-3" alt="" /><img src="images/007.png" class="bg-mon bg-4" alt="" /><img src="images/133.png" class="bg-mon bg-5" alt="" /><img src="images/094.png" class="bg-mon bg-6" alt="" /></div>
+  <aside class="sidebar"><div class="side-brand"><img class="side-brand-img" src="images/icon.png" alt="图鉴" /><span>图鉴</span></div><nav><button class="side-link active" data-view="main">▦ <span>初始宝可梦</span></button><button class="side-link" data-view="secondary">◌ <span>全图鉴</span><b id="unconfirmedBadge">0</b></button></nav></aside>
+  <main class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-ball"><img src="images/icon.png" alt="宝可梦全图鉴" /></span><div><p class="eyebrow">MY POKÉDEX</p><h1>宝可梦全图鉴</h1></div></div>
+      <div class="sync-badge"><span></span>本地保存</div>
+    </header>
+    <section class="content" id="mainView"><section class="hero"><div><p class="eyebrow">收集进度</p><h2><strong id="caughtCount">0</strong> <small>/ <span id="totalCount">0</span> 已收集</small></h2><div class="progress"><i id="progressBar"></i></div></div><div class="progress-percent" id="progressPercent">0%</div></section><div class="toolbar"><label class="search"><span>⌕</span><input id="searchInput" placeholder="搜索名称或编号..." autocomplete="off" /></label><div class="filters" role="tablist"><button class="filter active" data-filter="all">全部 <b id="allCount">0</b></button><button class="filter" data-filter="caught">已获得 <b id="caughtFilterCount">0</b></button><button class="filter" data-filter="uncaught">未获得 <b id="uncaughtCount">0</b></button></div></div><div class="section-heading"><div><p class="eyebrow">图鉴列表</p><h3 id="resultTitle">全部宝可梦</h3></div><span id="resultCount"></span></div><div class="dex-grid" id="dexGrid"></div><div class="empty hidden" id="emptyState">没有找到匹配的宝可梦</div></section>
+    <section class="content hidden" id="secondaryView">
+      <div class="section-heading"><div><p class="eyebrow">同步结果</p><h3>全图鉴</h3></div></div>
+      <section class="hero"><div><p class="eyebrow">全图鉴收集进度</p><h2><strong id="secCaughtCount">0</strong> <small>/ <span id="secTotalCount">0</span> 已收集</small></h2><div class="progress"><i id="secProgressBar"></i></div></div><div class="progress-percent" id="secProgressPercent">0%</div></section>
+      <div class="toolbar"><div class="filters" role="tablist"><button class="filter active" data-secfilter="unconfirmed">未确认 <b id="secondaryUnconfirmedCount">0</b></button><button class="filter" data-secfilter="all">全部 <b id="secondaryAllCount">0</b></button><button class="filter" data-secfilter="caught">已获得 <b id="secondaryCaughtCount">0</b></button><button class="filter" data-secfilter="uncaught">未获得 <b id="secondaryUncaughtCount">0</b></button></div><div class="sec-selects"><select id="secTypeSelect" aria-label="按类型筛选"><option value="">全部类型</option></select><select id="secRegionSelect" aria-label="按地区筛选"><option value="">全部地区</option></select></div></div>
+      <section class="secondary-group"><div class="subheading"><h3>全图鉴</h3><span id="secondaryResultCount"></span></div><p class="view-tip">展示 602 只宝可梦全图鉴，点击卡片可标记已确认或取消确认。“未确认”存放初始宝可梦已确认的进化形态。</p><div class="region-nav hidden" id="secRegionNav"></div><div id="secondaryCaughtGrid"></div><div class="empty hidden" id="secondaryCaughtEmpty">暂无数据</div></section>
+    </section>
+  </main>
+  <div class="modal hidden" id="detailModal">
+    <div class="modal-backdrop" id="modalBackdrop"></div>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="detailName">
+      <button class="modal-close" id="modalClose" aria-label="关闭">×</button>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+  <script src="pokemon-data.js"></script>
+  <script src="all-pokemon-data.js"></script>
+  <script src="evolution-data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+  </script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+{
+  "name": "pokemon-dex-desktop",
+  "version": "1.0.0",
+  "description": "宝可梦全图鉴查询与捕获标记软件",
+  "main": "electron-main.js",
+  "author": "Pokemon Dex",
+  "license": "MIT",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.pokemondex.app",
+    "productName": "宝可梦全图鉴",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron-main.js",
+      "index.html",
+      "styles.css",
+      "app.js",
+      "pokemon-data.js",
+      "all-pokemon-data.js",
+      "evolution-data.js",
+      "images/**/*",
+      "manifest.json",
+      "sw.js"
+    ],
+    "icon": "images/icon.png",
+    "electronDist": "node_modules/electron/dist",
+    "electronVersion": "31.7.7",
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}
