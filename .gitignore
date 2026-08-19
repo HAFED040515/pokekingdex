@@ -3,3 +3,5 @@ npm-cache/
 .builder-cache/
 dist/
 *.log
+.cache/electron-builder/**
+.userdata/**

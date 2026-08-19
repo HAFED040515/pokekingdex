@@ -5,17 +5,18 @@ const seed = Array.isArray(window.POKEMON_DATA) ? window.POKEMON_DATA : [];
 const allSeed = Array.isArray(window.ALL_POKEMON_DATA) ? window.ALL_POKEMON_DATA : seed;
 
 const SAVE_KEY = 'pokemon-state';
-const CHAIN_CACHE_KEY = 'pokemon-evolution-chains';
 const savedState = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
 const oldCaught = JSON.parse(localStorage.getItem('pokemon-caught') || '[]');
 
-// 全局收集状态：已获得列表、未确认进化形态列表及触发来源。
-let state = savedState || { caught: oldCaught, unconfirmed: [], unconfirmedSources: {} };
-let activeFilter = 'all';
+// 全局收集状态：已获得列表。
+let state = savedState || { caught: oldCaught };
+// 主界面默认显示"未获得"：新账号时等同全部宝可梦，被确认后即从列表消失。
+let activeFilter = 'uncaught';
 let secondaryFilter = 'unconfirmed';
 let secTypeFilter = '';
 let secRegionFilter = '';
 let query = '';
+let secQuery = '';
 
 // 记录副界面是否已渲染过卡片（懒渲染用），避免启动时全量解码副界面图片。
 let secondaryViewRendered = false;
@@ -30,29 +31,10 @@ function getCaught() {
   return new Set(state.caught || []);
 }
 
+// 未确认集合动态计算：全图鉴中所有尚未捕获的宝可梦。一开始等于全部 602 只，确认后自动移出。
 function getUnconfirmed() {
-  return new Set(state.unconfirmed || []);
-}
-
-// 记录每个未确认进化形态由哪些已获得精灵触发，支持取消时准确回滚。
-function getUnconfirmedSources() {
-  if (!state.unconfirmedSources) {
-    state.unconfirmedSources = {};
-    (state.unconfirmed || []).forEach((id) => { state.unconfirmedSources[id] = []; });
-  }
-  return state.unconfirmedSources;
-}
-
-// 根据来源关系重新生成未确认编号列表，并排除已经确认获得的精灵。
-function syncUnconfirmed() {
   const caught = getCaught();
-  const sources = getUnconfirmedSources();
-  Object.keys(sources).forEach((pendingId) => {
-    sources[pendingId] = sources[pendingId].filter((sourceId) => caught.has(sourceId));
-    if (!sources[pendingId].length || caught.has(pendingId)) delete sources[pendingId];
-  });
-  state.unconfirmed = Object.keys(sources);
-  saveState();
+  return new Set(allSeed.filter((pokemon) => !caught.has(pokemon.id)).map((pokemon) => pokemon.id));
 }
 
 // 根据全国图鉴编号加载图片。
@@ -119,8 +101,8 @@ function render() {
     const toggle = card.querySelector('[data-toggle]');
     if (toggle) toggle.onclick = (event) => { event.stopPropagation(); toggleCaught(toggle.dataset.toggle); };
   });
-  // 副界面仅在切换时渲染（懒渲染），避免启动时全量解码 602 张图片拖慢打开速度。
-  if (secondaryViewRendered) renderSecondary();
+  // 副界面仅在自身操作或捕获状态变化时重绘（见 toggleCaught/resetAll），
+  // 避免主界面搜索时每次按键都重建副界面近 600 张卡片造成卡顿。
   updateStats();
 }
 
@@ -138,21 +120,17 @@ function populateSecondarySelects() {
   }
 }
 
-// 副界面“全图鉴”展示全部 602 只，支持按 未确认/全部/已获得/未获得 筛选。点击卡片可标记或取消确认。
+// 副界面“全图鉴”：未确认列表一开始包含全部宝可梦（即尚未捕获的），确认后自动移出。已获得单独查看。
 function renderSecondary() {
   const caught = getCaught();
   const all = allSeed;
   populateSecondarySelects();
-  const pending = [...getUnconfirmed()].map(byId).filter(Boolean).filter((pokemon) => !caught.has(pokemon.id));
+  const pending = [...getUnconfirmed()].map(byId).filter(Boolean);
   const obtained = all.filter((pokemon) => caught.has(pokemon.id));
-  const uncaught = all.filter((pokemon) => !caught.has(pokemon.id));
 
   document.querySelectorAll('#secondaryView .filter').forEach((button) => button.classList.toggle('active', button.dataset.secfilter === secondaryFilter));
 
-  let list = all;
-  if (secondaryFilter === 'unconfirmed') list = pending;
-  else if (secondaryFilter === 'caught') list = obtained;
-  else if (secondaryFilter === 'uncaught') list = uncaught;
+  let list = secondaryFilter === 'caught' ? obtained : pending;
 
   // 按类型 / 地区进一步过滤。
   if (secTypeFilter || secRegionFilter) {
@@ -162,42 +140,39 @@ function renderSecondary() {
     });
   }
 
+  // 按名称 / 编号搜索。
+  if (secQuery) {
+    list = list.filter((pokemon) => {
+      const text = `${pokemon.id} ${pokemon.name} ${pokemon.region || ''} ${pokemon.location || ''}`;
+      return text.includes(secQuery);
+    });
+  }
+
   const grid = $('#secondaryCaughtGrid');
   $('#secondaryCaughtEmpty').classList.toggle('hidden', list.length > 0);
   $('#secondaryResultCount').textContent = `${list.length} 条`;
 
-  const renderFlat = () => {
-    grid.innerHTML = `<div class="dex-grid">${list.map((pokemon) => cardHtml(pokemon, caught, 'obtained')).join('')}</div>`;
-    $('#secRegionNav').classList.add('hidden');
-  };
+  // 分组视图：按地区归类，生成锚点导航，便于浏览全图鉴。
+  const groups = {};
+  list.forEach((pokemon) => {
+    let key = pokemon.region && pokemon.region.trim() ? pokemon.region : (pokemon.obtain === '进化' ? '进化' : '未分类');
+    groups[key] = groups[key] || [];
+    groups[key].push(pokemon);
+  });
+  const keys = Object.keys(groups).sort((a, b) => (a === '进化' ? 1 : b === '进化' ? -1 : a.localeCompare(b, 'zh')));
 
-  // 分组视图：把地区为空的进化形态归入“进化”，其余按地区归类，并生成锚点导航。
-  const renderGrouped = () => {
-    const groups = {};
-    list.forEach((pokemon) => {
-      let key = pokemon.region && pokemon.region.trim() ? pokemon.region : (pokemon.obtain === '进化' ? '进化' : '未分类');
-      groups[key] = groups[key] || [];
-      groups[key].push(pokemon);
-    });
-    const keys = Object.keys(groups).sort((a, b) => (a === '进化' ? 1 : b === '进化' ? -1 : a.localeCompare(b, 'zh')));
+  const nav = $('#secRegionNav');
+  if (keys.length > 1) {
+    nav.classList.remove('hidden');
+    nav.innerHTML = keys.map((key) => `<button class="region-chip" data-region="${encodeURIComponent(key)}">${key}</button>`).join('');
+    nav.querySelectorAll('.region-chip').forEach((chip) => { chip.onclick = () => { const el = $('[data-region-id="' + chip.dataset.region + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
+  } else nav.classList.add('hidden');
 
-    const nav = $('#secRegionNav');
-    if (keys.length > 1) {
-      nav.classList.remove('hidden');
-      nav.innerHTML = keys.map((key) => `<button class="region-chip" data-region="${encodeURIComponent(key)}">${key}</button>`).join('');
-      nav.querySelectorAll('.region-chip').forEach((chip) => { chip.onclick = () => { const el = $('[data-region-id="' + chip.dataset.region + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
-    } else nav.classList.add('hidden');
-
-    grid.innerHTML = keys.map((key) => `
-      <div class="region-group" data-region-id="${encodeURIComponent(key)}">
-        <div class="region-title"><h3>${key}</h3><span>${groups[key].length} 只</span></div>
-        <div class="dex-grid">${groups[key].map((pokemon) => cardHtml(pokemon, caught, 'obtained')).join('')}</div>
-      </div>`).join('');
-  };
-
-  // 未确认数量较少时平铺展示；其余筛选按地区分组便于浏览全图鉴。
-  if (secondaryFilter === 'unconfirmed') renderFlat();
-  else renderGrouped();
+  grid.innerHTML = keys.map((key) => `
+    <div class="region-group" data-region-id="${encodeURIComponent(key)}">
+      <div class="region-title"><h3>${key}</h3><span>${groups[key].length} 只</span></div>
+      <div class="dex-grid">${groups[key].map((pokemon) => cardHtml(pokemon, caught, 'obtained')).join('')}</div>
+    </div>`).join('');
 
   // 副界面点击卡片打开详情弹窗；点击右上角圆圈直接标记/取消。
   document.querySelectorAll('#secondaryCaughtGrid .card').forEach((card) => {
@@ -207,51 +182,37 @@ function renderSecondary() {
   });
 }
 
-function toggleCaught(id) {
-  const caught = getCaught();
-  const sources = getUnconfirmedSources();
-  caught.has(id) ? caught.delete(id) : caught.add(id);
-  state.caught = [...caught];
-  if (!caught.has(id)) {
-    // 取消精灵时，将它从所有进化形态的来源中移除。
-    Object.keys(sources).forEach((pendingId) => {
-      sources[pendingId] = sources[pendingId].filter((sourceId) => sourceId !== id);
-    });
-  } else {
-    // 精灵确认获得后，不能再出现在未确认列表中。
-    delete sources[id];
-  }
-  syncUnconfirmed();
+// 全局重置：清空全部捕获记录，恢复初始状态（未确认 = 全部宝可梦）。
+function resetAll() {
+  if (!window.confirm('确定要全局重置吗？将清空全部捕获记录和未确认列表，此操作无法撤销。')) return;
+  state = { caught: [] };
+  activeFilter = 'uncaught';
+  query = '';
+  secQuery = '';
+  secTypeFilter = '';
+  secRegionFilter = '';
+  secondaryFilter = 'unconfirmed';
+  $('#searchInput').value = '';
+  $('#secSearchInput').value = '';
+  $('#secTypeSelect').value = '';
+  $('#secRegionSelect').value = '';
+  document.querySelectorAll('#mainView .filter').forEach((button) => button.classList.toggle('active', button.dataset.filter === activeFilter));
+  document.querySelectorAll('#secondaryView .filter').forEach((button) => button.classList.toggle('active', button.dataset.secfilter === secondaryFilter));
+  // 清理旧版本遗留的存储键。
+  localStorage.removeItem('pokemon-caught');
+  localStorage.removeItem('pokemon-evolution-chains');
+  saveState();
   render();
-
-  // 只在新增捕获时查询进化链，避免取消捕获时产生网络请求。
-  if (caught.has(id)) discoverEvolutionChain(id);
+  if (secondaryViewRendered) renderSecondary();
 }
 
-// 从本地 evolution-data.js 获取标准进化链（完全离线），并把 602 条全图鉴中后续形态加入未确认。
-function discoverEvolutionChain(id) {
-  const baseId = normId(id); // 统一为 "084" 形式
-  const chainIds = (window.EVOLUTION_CHAINS && window.EVOLUTION_CHAINS[baseId]) || null;
-  if (!chainIds) return;
-
-  // 写入本地缓存，供详情页快速渲染。
-  const cache = JSON.parse(localStorage.getItem(CHAIN_CACHE_KEY) || '{}');
-  cache[baseId] = chainIds;
-  localStorage.setItem(CHAIN_CACHE_KEY, JSON.stringify(cache));
-
+function toggleCaught(id) {
   const caught = getCaught();
-  const sources = getUnconfirmedSources();
-  chainIds.filter((chainId) => chainId !== baseId).forEach((chainId) => {
-    const match = byId(chainId);
-    if (match && !caught.has(match.id)) {
-      if (!sources[match.id]) sources[match.id] = [];
-      if (!sources[match.id].includes(baseId)) sources[match.id].push(baseId);
-    }
-  });
-  // 同一进化形态可能由多个来源触发，全部来源都会保留。
-  syncUnconfirmed();
-  renderSecondary();
-  updateStats(); // 未确认数量变化后同步刷新全图鉴徽标数字。
+  caught.has(id) ? caught.delete(id) : caught.add(id);
+  state.caught = [...caught];
+  saveState();
+  render();
+  if (secondaryViewRendered) renderSecondary();
 }
 
 // 打开详情弹窗：展示精灵信息与进化链，提供标记/取消按钮。
@@ -337,14 +298,11 @@ function updateStats() {
   $('#resultTitle').textContent = activeFilter === 'caught' ? '已获得' : activeFilter === 'uncaught' ? '未获得' : '全部宝可梦';
 
   // 副界面徽标计数（纯数字，不渲染卡片，保证懒渲染下始终正确）。
-  const pending = [...getUnconfirmed()].map(byId).filter(Boolean).filter((pokemon) => !caught.has(pokemon.id));
+  const pending = [...getUnconfirmed()].map(byId).filter(Boolean);
   const obtained = allSeed.filter((pokemon) => caught.has(pokemon.id));
-  const uncaught = allSeed.filter((pokemon) => !caught.has(pokemon.id));
   $('#unconfirmedBadge').textContent = pending.length;
   $('#secondaryUnconfirmedCount').textContent = pending.length;
-  $('#secondaryAllCount').textContent = allSeed.length;
   $('#secondaryCaughtCount').textContent = obtained.length;
-  $('#secondaryUncaughtCount').textContent = uncaught.length;
 }
 
 function switchView(view) {
@@ -359,12 +317,14 @@ function switchView(view) {
 
 $('#modalClose').onclick = closeModal;
 $('#modalBackdrop').onclick = closeModal;
+$('#resetBtn').onclick = resetAll;
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeModal(); });
 
 document.querySelectorAll('.side-link').forEach((link) => { link.onclick = () => switchView(link.dataset.view); });
 $('#searchInput').oninput = (event) => { query = event.target.value.trim(); render(); };
+$('#secSearchInput').oninput = (event) => { secQuery = event.target.value.trim(); renderSecondary(); };
 document.querySelectorAll('#mainView .filter').forEach((button) => { button.onclick = () => { document.querySelector('#mainView .filter.active').classList.remove('active'); button.classList.add('active'); activeFilter = button.dataset.filter; render(); }; });
-document.querySelectorAll('#secondaryView .filter').forEach((button) => { button.onclick = () => { document.querySelector('#secondaryView .filter.active').classList.remove('active'); button.classList.add('active'); secondaryFilter = button.dataset.secfilter; render(); }; });
-$('#secTypeSelect').onchange = (event) => { secTypeFilter = event.target.value; render(); };
-$('#secRegionSelect').onchange = (event) => { secRegionFilter = event.target.value; render(); };
+document.querySelectorAll('#secondaryView .filter').forEach((button) => { button.onclick = () => { document.querySelector('#secondaryView .filter.active').classList.remove('active'); button.classList.add('active'); secondaryFilter = button.dataset.secfilter; renderSecondary(); }; });
+$('#secTypeSelect').onchange = (event) => { secTypeFilter = event.target.value; renderSecondary(); };
+$('#secRegionSelect').onchange = (event) => { secRegionFilter = event.target.value; renderSecondary(); };
 render();
