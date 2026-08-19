@@ -8,7 +8,7 @@
 - **全图鉴**：602 只全图鉴，按属性 / 地区筛选、地区分组导航；
 - **天王对策**：关都 / 城都 / 丰缘 / 神奥 / 合众，共 25 位天王、663 条精灵应对策略（阵容配置 + 逐层操作树 + 技能 / 特性 / 携带道具），支持**邀请码在线更新**，内置数据离线可用。
 
-- 仓库：https://gitee.com/HAFEDD/pokemmo
+- 仓库：https://gitee.com/HAFEDD/poke-king-dex
 - 技术栈：Electron 31 + 原生 HTML/CSS/JavaScript + Service Worker（PWA）
 - 许可证：MIT
 
@@ -242,7 +242,7 @@ $env:npm_config_cache="<项目目录>\.cache\npm"; $env:ELECTRON_BUILDER_CACHE="
 ```powershell
 git add .
 git commit -m "描述本次改动"
-git push pokemmo main        # Gitee 远程
+git push pokekingdex main      # Gitee 远程（poke-king-dex）
 ```
 
 ---
