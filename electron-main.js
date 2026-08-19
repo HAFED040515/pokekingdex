@@ -42,6 +42,62 @@ if (userCfg.portable) {
   }
 }
 
+// ---- 从旧版应用自动迁移用户数据 ----
+// 旧版「宝可梦全图鉴」AppData 目录名与新版不同，首次启动时自动导入已捕获数据与管理数据，
+// 避免用户安装/解压新版后进度"归零"。
+(function migrateLegacyData() {
+  const targetFile = path.join(userCfg.dir, 'pokemon-data.json');
+  if (fs.existsSync(targetFile)) return; // 已有新版数据，不覆盖
+  fs.mkdirSync(userCfg.dir, { recursive: true });
+
+  // 候选旧数据源（按优先级）
+  const candidates = [];
+
+  // 1) 旧版 AppData 目录（安装版）
+  candidates.push(path.join(app.getPath('appData'), '宝可梦全图鉴', 'pokemon-data.json'));
+
+  // 2) 旧版便携版 data 目录（从 exe 所在目录逐级向上查找）
+  const exeDir = path.dirname(app.getPath('exe'));
+  for (const up of ['.', '..', path.join('..', '..'), path.join('..', '..', '..'), path.join('..', '..', '..', '..'), path.join('..', '..', '..', '..', '..')]) {
+    const base = path.resolve(exeDir, up);
+    candidates.push(
+      path.join(base, 'data', 'pokemon-data.json'),
+      path.join(base, 'PokemonDex', 'dist', 'win-unpacked', 'data', 'pokemon-data.json')
+    );
+  }
+
+  // 3) 常见用户目录（桌面、文档、下载、用户主目录）
+  const homeDir = app.getPath('home');
+  for (const dir of [app.getPath('desktop'), app.getPath('documents'), app.getPath('downloads'), homeDir]) {
+    if (!dir) continue;
+    candidates.push(
+      path.join(dir, 'HAFED', 'PokemonDex', 'dist', 'win-unpacked', 'data', 'pokemon-data.json'),
+      path.join(dir, 'PokemonDex', 'dist', 'win-unpacked', 'data', 'pokemon-data.json'),
+      path.join(dir, 'PokemonDex', 'data', 'pokemon-data.json')
+    );
+  }
+
+  for (const src of candidates) {
+    try {
+      if (fs.existsSync(src)) {
+        const raw = fs.readFileSync(src, 'utf8');
+        const obj = JSON.parse(raw);
+        if (obj && (Array.isArray(obj.caught) || obj.overrides)) {
+          fs.writeFileSync(targetFile, JSON.stringify(obj), 'utf8');
+          // 同时迁移旧版 Local Storage
+          const srcBase = path.dirname(src);
+          const srcLS = path.join(srcBase, 'Local Storage');
+          const dstLS = path.join(userCfg.dir, 'Local Storage');
+          if (fs.existsSync(srcLS) && !fs.existsSync(dstLS)) {
+            try { fs.cpSync(srcLS, dstLS, { recursive: true, force: false, errorOnExist: false }); } catch (e) { /* ignore */ }
+          }
+          return;
+        }
+      }
+    } catch (err) { /* 单个候选失败继续下一个 */ }
+  }
+})();
+
 // ---- 图鉴（PokéDex）数据持久化（沿用原项目能力）----
 ipcMain.handle('dex:read-data', () => {
   try {
