@@ -1,7 +1,7 @@
-// 主界面数据：捕捉顺序表中的 277 只精灵。
+// 基础清单数据：捕捉顺序表中的 277 只精灵（管理与导出工具基于此清单）。
 let seed = Array.isArray(window.POKEMON_DATA) ? window.POKEMON_DATA : [];
 
-// 副界面数据：完整全图鉴中的 602 只精灵，只用于查找进化形态和展示同步结果。
+// 完整全图鉴数据：602 只精灵，赤红图鉴列表以它为主体（同步合并管理覆盖与基础清单修改）。
 const allSeed = Array.isArray(window.ALL_POKEMON_DATA) ? window.ALL_POKEMON_DATA : seed;
 
 // ---- 数据管理（新增 / 修改）：仅管理员可用 ----
@@ -130,15 +130,14 @@ const oldCaught = JSON.parse(localStorage.getItem('pokemon-caught') || '[]');
 
 // 全局收集状态：已获得列表。
 let state = savedState || { caught: oldCaught };
-// 主界面默认显示"未获得"：新账号时等同全部宝可梦，被确认后即从列表消失。
+// 赤红内「初始宝可梦」子标签默认显示"未获得"：新账号时等同全部宝可梦，被确认后即从列表消失。
 let activeFilter = 'uncaught';
+let query = '';
+// 赤红内「全图鉴」子标签状态：未确认 / 已获得 + 类型 / 地区筛选 + 搜索。
 let secondaryFilter = 'unconfirmed';
 let secTypeFilter = '';
 let secRegionFilter = '';
-let query = '';
 let secQuery = '';
-
-// 记录副界面是否已渲染过卡片（懒渲染用），避免启动时全量解码副界面图片。
 let secondaryViewRendered = false;
 
 const $ = (selector) => document.querySelector(selector);
@@ -158,10 +157,10 @@ function getCaught() {
   return new Set(state.caught || []);
 }
 
-// ---- 全图鉴（副界面）数据同步 ----
-// 全图鉴完整生效列表 = 全图鉴源数据（602 只，剔除管理删除的）
+// ---- 赤红图鉴数据同步 ----
+// 赤红图鉴完整生效列表 = 完整全图鉴源数据（602 只，剔除管理删除的）
 //   + 管理新增/修改（同编号覆盖、新编号追加）
-//   + 主界面生效数据覆盖（名称/地区/地点/编号与主界面修改同步一致；获得方式仅“进化”同步，避免普通获得方式干扰全图鉴卡片展示）。
+//   + 基础清单生效数据覆盖（名称/地区/地点/编号与修改同步一致；获得方式仅“进化”同步，避免普通获得方式干扰图鉴卡片展示）。
 function resolveAllPokedex() {
   const overrides = loadOverrides();
   const removed = new Set(overrides.__removed || []);
@@ -173,12 +172,6 @@ function resolveAllPokedex() {
     map.set(p.id, merged);
   });
   return [...map.values()];
-}
-
-// 未确认集合动态计算：全图鉴（含管理新增/修改同步）中所有尚未捕获的宝可梦。一开始等于全部，确认后自动移出。
-function getUnconfirmed() {
-  const caught = getCaught();
-  return new Set(resolveAllPokedex().filter((pokemon) => !caught.has(pokemon.id)).map((pokemon) => pokemon.id));
 }
 
 // 根据全国图鉴编号加载图片。
@@ -206,6 +199,7 @@ function normId(id) {
   return String(id).replace(/^0+/, '').padStart(3, '0');
 }
 
+// 赤红内「初始宝可梦」列表：基础生效清单（原清单 + 管理新增/修改）+ 捕获状态 / 搜索过滤，保持地区 / 道路排序。
 function filteredMainList() {
   const caught = getCaught();
   return list.filter((pokemon) => {
@@ -215,13 +209,19 @@ function filteredMainList() {
   });
 }
 
+// 未确认集合动态计算：全图鉴（含管理新增/修改同步）中所有尚未捕获的宝可梦。一开始等于全部，确认后自动移出。
+function getUnconfirmed() {
+  const caught = getCaught();
+  return new Set(resolveAllPokedex().filter((pokemon) => !caught.has(pokemon.id)).map((pokemon) => pokemon.id));
+}
+
 // 类型中文名转 CSS 类名（用于配色）。
 function typeClass(name) {
   const map = { '一般': 'normal', '火': 'fire', '水': 'water', '电': 'electric', '草': 'grass', '冰': 'ice', '格斗': 'fighting', '毒': 'poison', '地面': 'ground', '飞行': 'flying', '超能': 'psychic', '虫': 'bug', '岩石': 'rock', '幽灵': 'ghost', '龙': 'dragon', '恶': 'dark', '钢': 'steel', '妖精': 'fairy' };
   return map[name] || 'normal';
 }
 
-// 统一生成精灵卡片，主界面和副界面复用同一套展示样式。
+// 统一生成精灵卡片（赤红图鉴列表用）。
 function cardHtml(pokemon, caught, mode = 'main') {
   const image = imageUrl(pokemon);
   const isCaught = caught.has(pokemon.id);
@@ -247,11 +247,11 @@ function render() {
     if (toggle) toggle.onclick = (event) => { event.stopPropagation(); toggleCaught(toggle.dataset.toggle); };
   });
   // 副界面仅在自身操作或捕获状态变化时重绘（见 toggleCaught/resetAll），
-  // 避免主界面搜索时每次按键都重建副界面近 600 张卡片造成卡顿。
+  // 避免初始宝可梦面板搜索时每次按键都重建全图鉴近 600 张卡片造成卡顿。
   updateStats();
 }
 
-// 填充副界面的类型 / 地区下拉选项（仅当为空时填充一次，保留用户选择）。
+// 填充「全图鉴」子标签的类型 / 地区下拉选项（仅当为空时填充一次，保留用户选择）。
 function populateSecondarySelects() {
   const typeSel = $('#secTypeSelect');
   const regionSel = $('#secRegionSelect');
@@ -265,7 +265,7 @@ function populateSecondarySelects() {
   }
 }
 
-// 副界面“全图鉴”：数据源为同步合并的全图鉴（含管理新增/修改/删除）。
+// 赤红内「全图鉴」子标签：数据源为同步合并的全图鉴（含管理新增/修改/删除）。
 // 未确认列表一开始包含全部宝可梦（即尚未捕获的），确认后自动移出。已获得单独查看。
 function renderSecondary() {
   const caught = getCaught();
@@ -276,7 +276,7 @@ function renderSecondary() {
   const tip = $('#secViewTip');
   if (tip) tip.textContent = `全图鉴共 ${all.length} 只宝可梦，按图鉴编号从小到大排列，初始全部处于“未确认”列表，点击卡片标记已确认后会自动移入“已获得”。`;
 
-  document.querySelectorAll('#secondaryView .filter').forEach((button) => button.classList.toggle('active', button.dataset.secfilter === secondaryFilter));
+  document.querySelectorAll('#fullPanel .filter').forEach((button) => button.classList.toggle('active', button.dataset.secfilter === secondaryFilter));
 
   let list = secondaryFilter === 'caught' ? obtained : pending;
 
@@ -301,11 +301,10 @@ function renderSecondary() {
   $('#secondaryResultCount').textContent = `${list.length} 条`;
 
   // 全图鉴统一按图鉴编号从小到大排列。
-  $('#secRegionNav').classList.add('hidden');
   list = [...list].sort((a, b) => a.id.localeCompare(b.id));
   grid.innerHTML = list.map((pokemon) => cardHtml(pokemon, caught, 'obtained')).join('');
 
-  // 副界面点击卡片打开详情弹窗；点击右上角圆圈直接标记/取消。
+  // 点击卡片打开详情弹窗；点击右上角圆圈直接标记/取消。
   document.querySelectorAll('#secondaryCaughtGrid .card').forEach((card) => {
     card.onclick = () => openDetail(card.dataset.id);
     const toggle = card.querySelector('[data-toggle]');
@@ -319,16 +318,16 @@ function resetAll() {
   state = { caught: [] };
   activeFilter = 'uncaught';
   query = '';
-  secQuery = '';
+  secondaryFilter = 'unconfirmed';
   secTypeFilter = '';
   secRegionFilter = '';
-  secondaryFilter = 'unconfirmed';
+  secQuery = '';
   $('#searchInput').value = '';
   $('#secSearchInput').value = '';
   $('#secTypeSelect').value = '';
   $('#secRegionSelect').value = '';
-  document.querySelectorAll('#mainView .filter').forEach((button) => button.classList.toggle('active', button.dataset.filter === activeFilter));
-  document.querySelectorAll('#secondaryView .filter').forEach((button) => button.classList.toggle('active', button.dataset.secfilter === secondaryFilter));
+  document.querySelectorAll('#startersPanel .filter').forEach((button) => button.classList.toggle('active', button.dataset.filter === activeFilter));
+  document.querySelectorAll('#fullPanel .filter').forEach((button) => button.classList.toggle('active', button.dataset.secfilter === secondaryFilter));
   // 清理旧版本遗留的存储键。
   localStorage.removeItem('pokemon-caught');
   localStorage.removeItem('pokemon-evolution-chains');
@@ -405,7 +404,8 @@ function renderEvolutionChain(pokemon) {
 
 function updateStats() {
   const caught = getCaught();
-  // 主界面进度条：基于生效列表（原清单 + 管理新增/修改）。
+
+  // 初始宝可梦子标签进度：基于生效列表（原清单 + 管理新增/修改）。
   const mainTotal = list.length;
   const mainCount = [...caught].filter((id) => list.some((pokemon) => pokemon.id === id)).length;
   const mainPercent = mainTotal ? Math.round((mainCount / mainTotal) * 100) : 0;
@@ -414,7 +414,7 @@ function updateStats() {
   $('#progressPercent').textContent = `${mainPercent}%`;
   $('#progressBar').style.width = `${mainPercent}%`;
 
-  // 副界面进度条：基于同步合并后的完整全图鉴（含管理新增/修改）。
+  // 全图鉴子标签进度：基于同步合并后的完整全图鉴（含管理新增/修改）。
   const secAll = resolveAllPokedex();
   const secTotal = secAll.length;
   const secCount = [...caught].filter((id) => secAll.some((pokemon) => pokemon.id === id)).length;
@@ -429,7 +429,7 @@ function updateStats() {
   $('#uncaughtCount').textContent = Math.max(0, mainTotal - mainCount);
   $('#resultTitle').textContent = activeFilter === 'caught' ? '已获得' : activeFilter === 'uncaught' ? '未获得' : '全部宝可梦';
 
-  // 副界面徽标计数（纯数字，不渲染卡片，保证懒渲染下始终正确）。
+  // 全图鉴徽标计数（纯数字，不渲染卡片，保证懒渲染下始终正确）。
   const pending = [...getUnconfirmed()].map(byId).filter(Boolean);
   const obtained = allSeed.filter((pokemon) => caught.has(pokemon.id));
   $('#unconfirmedBadge').textContent = pending.length;
@@ -437,15 +437,21 @@ function updateStats() {
   $('#secondaryCaughtCount').textContent = obtained.length;
 }
 
-function switchView(view) {
-  document.querySelectorAll('.side-link').forEach((link) => link.classList.toggle('active', link.dataset.view === view));
-  $('#mainView').classList.toggle('hidden', view !== 'main');
-  $('#secondaryView').classList.toggle('hidden', view !== 'secondary');
-  $('#kingView').classList.toggle('hidden', view !== 'king');
-  if (view === 'secondary' && !secondaryViewRendered) {
+// 赤红子标签切换：初始宝可梦（277 清单） / 全图鉴（602 全图鉴）。
+function switchDexTab(tab) {
+  document.querySelectorAll('#mainView .dex-tab').forEach((button) => button.classList.toggle('active', button.dataset.dextab === tab));
+  $('#startersPanel').classList.toggle('hidden', tab !== 'starters');
+  $('#fullPanel').classList.toggle('hidden', tab !== 'full');
+  if (tab === 'full' && !secondaryViewRendered) {
     secondaryViewRendered = true;
     renderSecondary();
   }
+}
+
+function switchView(view) {
+  document.querySelectorAll('.side-link').forEach((link) => link.classList.toggle('active', link.dataset.view === view));
+  $('#mainView').classList.toggle('hidden', view !== 'main');
+  $('#kingView').classList.toggle('hidden', view !== 'king');
   if (view === 'king' && !kingRendered) {
     kingRendered = true;
     renderKing();
@@ -530,7 +536,6 @@ function saveAdminEntry() {
   if (!id || !name) { alert('请填写编号和名称'); return; }
   applyOverride({ id, name, region: $('#adminRegion').value, location: $('#adminLocation').value, obtain: $('#adminObtain').value }, prevId);
   render();
-  if (secondaryViewRendered) renderSecondary(); // 管理改动同步到全图鉴
   renderAdminList($('#adminListSearch').value);
   resetAdminForm();
   // 修改后的信息永久保留到数据源文件。
@@ -559,10 +564,11 @@ $('#resetBtn').onclick = resetAll;
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeModal(); closeAdminModal(); } });
 
 document.querySelectorAll('.side-link').forEach((link) => { link.onclick = () => switchView(link.dataset.view); });
+document.querySelectorAll('#mainView .dex-tab').forEach((button) => { button.onclick = () => switchDexTab(button.dataset.dextab); });
 $('#searchInput').oninput = (event) => { query = event.target.value.trim(); render(); };
 $('#secSearchInput').oninput = (event) => { secQuery = event.target.value.trim(); renderSecondary(); };
-document.querySelectorAll('#mainView .filter').forEach((button) => { button.onclick = () => { document.querySelector('#mainView .filter.active').classList.remove('active'); button.classList.add('active'); activeFilter = button.dataset.filter; render(); }; });
-document.querySelectorAll('#secondaryView .filter').forEach((button) => { button.onclick = () => { document.querySelector('#secondaryView .filter.active').classList.remove('active'); button.classList.add('active'); secondaryFilter = button.dataset.secfilter; renderSecondary(); }; });
+document.querySelectorAll('#startersPanel .filter').forEach((button) => { button.onclick = () => { document.querySelector('#startersPanel .filter.active').classList.remove('active'); button.classList.add('active'); activeFilter = button.dataset.filter; render(); }; });
+document.querySelectorAll('#fullPanel .filter').forEach((button) => { button.onclick = () => { document.querySelector('#fullPanel .filter.active').classList.remove('active'); button.classList.add('active'); secondaryFilter = button.dataset.secfilter; renderSecondary(); }; });
 $('#secTypeSelect').onchange = (event) => { secTypeFilter = event.target.value; renderSecondary(); };
 $('#secRegionSelect').onchange = (event) => { secRegionFilter = event.target.value; renderSecondary(); };
 

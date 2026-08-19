@@ -1,5 +1,5 @@
 // 网络优先策略：在线时始终获取最新资源并写入缓存，离线时回退到缓存。
-const CACHE_NAME = 'pokeking-dex-v3';
+const CACHE_NAME = 'pokeking-dex-v5';
 const KING_IMAGES = ['./images/king/lorelei-gen3.png', './images/king/bruno.png', './images/king/agatha-gen3.png', './images/king/lance.png', './images/king/blue-gen3.png', './images/king/will.png', './images/king/koga.png', './images/king/karen.png', './images/king/sidney.png', './images/king/phoebe-gen3.png', './images/king/glacia.png', './images/king/drake-gen3.png', './images/king/wallace.png', './images/king/shauntal.png', './images/king/grimsley.png', './images/king/caitlin.png', './images/king/marshal.png', './images/king/alder.png', './images/king/aaron.png', './images/king/bertha.png', './images/king/flint.png', './images/king/lucian.png', './images/king/cynthia-gen4.png'];
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './pokemon-data.js', './all-pokemon-data.js', './evolution-data.js', './king-data.js', './manifest.json', './images/area/kanto.png', './images/area/johto.png', './images/area/hoenn.png', './images/area/sinnoh.png', './images/area/unova.png'].concat(KING_IMAGES);
 
