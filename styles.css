@@ -11,3 +11,84 @@ body{padding-left:220px}.sidebar{position:fixed;left:0;top:0;bottom:0;width:220p
 .top-actions{display:flex;gap:10px;align-items:center}.reset-btn{padding:10px 14px;border:1px solid var(--line);border-radius:20px;color:#c0523f;background:#fff;font-size:12px;cursor:pointer}.reset-btn:hover{border-color:#c0523f;background:#fff6f4}@media(max-width:650px){.top-actions{gap:6px}.reset-btn{font-size:0;padding:10px 11px}.reset-btn:after{content:'⟲';font-size:16px}}
 @media(max-width:980px){.toolbar{flex-wrap:wrap;gap:12px}.toolbar .search{width:100%}.sec-selects{width:100%}}
 .admin-btn{padding:10px 14px;border:1px solid var(--line);border-radius:20px;color:var(--blue);background:#fff;font-size:12px;cursor:pointer}.admin-btn:hover{border-color:var(--blue);background:#f0f2ff}.admin-btn.primary{border:0;padding:12px 26px;background:var(--blue);color:#fff;font-size:14px;font-weight:600;border-radius:11px}.admin-btn.ghost{background:#eef0f7;color:#313d75;border:0}.admin-card{width:min(900px,94vw)}.admin-card .modal-close{background:#f4f5fb}.admin-title{margin:0 0 6px;font-size:20px;color:#182238}.admin-tip{margin:0 0 16px;color:#9ba4b6;font-size:13px}.admin-lock{max-width:340px;margin:10px auto;text-align:center}.admin-lock .admin-input{width:100%;margin:18px 0 10px;text-align:center}.admin-error{color:#d5574d;font-size:12px;margin-bottom:10px}.admin-panel-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.admin-add{border:1px solid var(--blue);color:var(--blue);background:#fff;padding:8px 14px;border-radius:10px;font-size:13px;cursor:pointer}.admin-add:hover{background:#f0f2ff}.admin-input{width:100%;padding:11px 13px;border:1px solid var(--line);border-radius:11px;font-size:14px;outline:0;color:#182238;background:#fff}.admin-input:focus{border-color:var(--blue)}.admin-input:disabled{background:#f3f4f8;color:#9ba4b6}.admin-hint{color:#9ba4b6;font-size:11px;margin:-6px 2px 10px}.admin-layout{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:12px}.admin-col{min-width:0}.admin-list{margin-top:10px;max-height:46vh;overflow-y:auto;display:grid;gap:6px;padding-right:4px}.admin-item{display:flex;gap:8px;align-items:center;width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:#fff;text-align:left;font-size:13px;color:#182238;cursor:pointer}.admin-item:hover{border-color:var(--blue);background:#f6f7ff}.admin-item span{color:#9ba4b6;font-size:12px;font-weight:700}.admin-item em{margin-left:auto;color:#9ba4b6;font-size:12px;font-style:normal}.admin-empty{padding:24px;text-align:center;color:#9ba4b6;font-size:13px;border:1px dashed var(--line);border-radius:10px}.admin-form-title{margin:4px 0 14px;font-size:16px;color:#313d75}.admin-field{display:block;margin-bottom:12px}.admin-field span{display:block;margin:0 2px 6px;color:#7b8498;font-size:12px;font-weight:600}.admin-actions{display:flex;gap:10px;margin-top:16px}@media(max-width:650px){.admin-layout{grid-template-columns:1fr}.admin-list{max-height:30vh}}
+/* ================= 天王对策视图 ================= */
+.king-invite{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 18px;padding:14px 18px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(120deg,#f2f4ff,#fff)}.king-invite-left{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.king-invite-left strong{color:#313d75;font-size:13px}.king-invite-left input{width:220px;padding:10px 13px;border:1px solid var(--line);border-radius:11px;font-size:13px;outline:0;color:#182238;background:#fff}.king-invite-left input:focus{border-color:var(--blue)}.king-invite-left input:disabled{background:#f3f4f8;color:#9ba4b6}.king-invite-status{color:#7b8498;font-size:12px;max-width:46%;text-align:right}@media(max-width:700px){.king-invite-status{max-width:100%;text-align:left}.king-invite-left input{width:100%}}.king-toolbar{align-items:center}.king-toolbar .search{width:320px}.king-toolbar .region-nav{margin:0}@media(max-width:980px){.king-toolbar .region-nav{width:100%}}.region-chip.active{border-color:var(--blue);color:#fff;background:var(--blue)}.king-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:15px;margin-top:8px}@media(max-width:900px){.king-grid{grid-template-columns:repeat(2,1fr)}}@media(max-width:600px){.king-grid{grid-template-columns:1fr}}.king-card{position:relative;padding:20px;background:#fff;border:1px solid var(--line);border-radius:17px;cursor:pointer;transition:.2s}.king-card:hover{transform:translateY(-3px);box-shadow:0 10px 24px #313b6c12;border-color:var(--blue)}.king-card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.king-area{color:var(--blue);font-size:12px;font-weight:700;background:#eef0ff;padding:3px 10px;border-radius:10px}.king-count{color:#9ba4b6;font-size:12px}.king-card h4{margin:2px 0 12px;font-size:18px;color:#182238}.king-preview{display:flex;gap:6px;justify-content:center;margin-bottom:12px;min-height:52px;align-items:center}.k-pv{width:48px;height:48px}.k-img{display:grid;place-items:center;width:48px;height:48px;border-radius:12px;background:linear-gradient(145deg,#f2f3ff,#e8eaff);overflow:hidden;flex:none}.k-img img{width:100%;height:100%;object-fit:contain}.k-img.image-failed::after{content:'◒';font-size:24px;color:#c3c8d6}.k-noimg{color:#c3c8d6;font-weight:800;font-size:18px}.k-crumbs{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 16px;font-size:14px;color:#7b8498}.k-crumbs b{color:#182238}.k-crumb-sep{color:#c3c8d6}.k-back{border:1px solid var(--line);background:#fff;color:var(--blue);padding:8px 14px;border-radius:10px;font-size:13px;cursor:pointer}.k-back:hover{border-color:var(--blue);background:#f0f2ff}.k-lineups{margin-bottom:18px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:#fbfcff}.k-lineups h4{margin:0 0 10px;font-size:14px;color:#313d75}.k-team{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}.k-team b{color:#7b8498;font-size:12px}.k-monsters{display:grid;gap:10px}.k-monster{border:1px solid var(--line);border-radius:13px;background:#fff;overflow:hidden;transition:.15s}.k-monster.open{border-color:#c6ceff;box-shadow:0 8px 20px #313b6c10}.k-mhead{display:flex;align-items:center;gap:12px;padding:12px 16px;cursor:pointer;user-select:none}.k-mhead:hover{background:#f7f8ff}.k-midx{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#eef0ff;color:var(--blue);font-size:13px;font-weight:700;flex:none}.k-thumb{width:38px;height:38px;border-radius:10px}.k-mname{font-size:15px;font-weight:700;color:#182238;flex:1}.k-arr{color:#c3c8d6;transition:.2s}.k-monster.open .k-arr{transform:rotate(180deg)}.k-badge{font-size:11px;padding:3px 10px;border-radius:10px;background:#e6f5ee;color:#2e9e6b;flex:none}.k-badge.miss{background:#f3f4f8;color:#9ba4b6}.k-mbody{display:none;padding:14px 16px 16px;border-top:1px dashed var(--line)}.k-monster.open .k-mbody{display:block}.k-info{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.k-tag{display:inline-block;padding:5px 11px;border-radius:9px;background:#eef0f7;color:#313d75;font-size:12px}.k-none{color:#9ba4b6;font-size:13px;margin:4px 0}.k-strategy{}.k-root{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#eef0ff;border:1px solid #dbe0ff;margin-bottom:10px}.k-root-label{flex:none;font-size:12px;font-weight:800;color:#fff;background:var(--blue);padding:3px 10px;border-radius:8px;margin-top:2px}.k-root-text{font-size:14px;line-height:1.7;color:#182238;white-space:pre-wrap}.k-att{margin:6px 0 10px;padding:8px 12px;border-radius:10px;background:#fff6f4;border:1px solid #ffdcd4;color:#c0523f;font-size:12.5px;line-height:1.6}.k-c{margin:8px 0 8px 18px;padding:0 0 0 14px;border-left:2px solid #dfe3fa}.k-c-head{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;padding:8px 12px;border-radius:10px;background:#f7f8ff;border:1px solid var(--line);font-size:13px;line-height:1.6}.k-c-head b{color:var(--blue);font-weight:800;flex:none}.k-c.has-kids>.k-c-head{background:#fbfcff}.k-search-group{margin-bottom:22px}.k-search-king{font-size:16px;font-weight:800;color:#313d75;margin-bottom:8px}.k-search-king small{color:#9ba4b6;font-weight:400;font-size:12px;margin-left:8px}.k-search-list{display:grid;gap:8px}.k-search-item{display:flex;align-items:center;gap:10px;width:100%;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:left;font-size:13px;color:#182238;cursor:pointer;transition:.15s;min-width:0}.k-search-item:hover{border-color:var(--blue);background:#f6f7ff}.k-search-name{font-weight:700;flex:none}.k-search-digest{color:#9ba4b6;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ===== 天王对策 v2：地区首页 / 天王列表 / 精灵图条 / 队伍策略 ===== */
+.king-head-right{display:flex;align-items:center;gap:10px}
+.k-next-btn{padding:7px 14px;border:1px solid var(--blue);border-radius:10px;background:linear-gradient(135deg,#6675ff,#5866e8);color:#fff;font-size:13px;font-weight:700;cursor:pointer;transition:.15s}
+.k-next-btn:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(88,102,232,.35)}
+.k-next-btn:disabled{opacity:.5;cursor:not-allowed;transform:none}
+.king-home{display:flex;flex-direction:column;gap:14px}
+.king-sub{display:flex;flex-direction:column;gap:14px}
+.k-area-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
+@media(max-width:1080px){.k-area-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:720px){.k-area-grid{grid-template-columns:repeat(2,1fr)}}
+.k-area-card{display:flex;flex-direction:column;align-items:center;gap:8px;padding:22px 10px 18px;border:1px solid var(--line);border-radius:16px;background:#fff;cursor:pointer;transition:.18s;text-align:center}
+.k-area-card:hover{transform:translateY(-4px);border-color:var(--blue);box-shadow:0 8px 20px rgba(88,102,232,.14)}
+.k-area-img{width:100%;height:150px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:12px;background:#f2f4fb}
+.k-area-img img{max-width:100%;max-height:100%;object-fit:contain;transition:transform .2s}
+.k-area-card:hover .k-area-img img{transform:scale(1.06)}
+.k-area-fallback{display:flex;align-items:center;justify-content:center;min-width:64px;min-height:64px;border-radius:50%;background:linear-gradient(135deg,#6675ff,#5866e8);color:#fff;font-size:28px;font-weight:800;padding:12px}
+.k-area-name{font-size:16px;font-weight:800;color:#182238}
+.k-area-count{font-size:12px;color:#9ba4b6}
+.k-king-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media(max-width:1080px){.k-king-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:720px){.k-king-grid{grid-template-columns:1fr}}
+.k-king-card{display:flex;align-items:center;gap:12px;width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff;cursor:pointer;transition:.15s;text-align:left}
+.k-king-card:hover{border-color:var(--blue);background:#f6f7ff}
+.k-king-img{width:56px;height:56px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:12px;background:#f2f4fb;overflow:hidden}
+.k-king-img img{max-width:100%;max-height:100%;object-fit:contain}
+.k-king-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.k-king-meta b{font-size:15px;color:#182238}
+.k-king-meta small{font-size:12px;color:#9ba4b6}
+.k-king-arrow{color:#c3c9dd;font-size:20px;flex:none}
+.k-stripe{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px;padding:14px;border:1px solid var(--line);border-radius:16px;background:#fff;margin:14px 0}
+.k-mstripe{width:auto;height:72px;border:2px solid var(--line);border-radius:14px;background:#f7f8fc;display:flex;align-items:center;justify-content:center;cursor:pointer;transition:.15s;overflow:hidden}
+.k-mstripe:hover{border-color:var(--blue);background:#f6f7ff;transform:translateY(-2px)}
+.k-mstripe .k-img{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.k-mstripe .k-img img{max-width:88%;max-height:88%;object-fit:contain}
+.k-lineups{margin-top:4px}
+.k-lineups h4{margin:2px 0 12px;font-size:16px;color:#182238}
+.k-team-card{border:1px solid var(--line);border-radius:14px;background:#fff;padding:14px 16px;margin-bottom:14px}
+.k-team-card.k-flash{animation:kFlash 1.6s ease}
+@keyframes kFlash{0%,60%{box-shadow:0 0 0 3px var(--blue),0 6px 18px rgba(88,102,232,.25)}100%{box-shadow:0 0 0 0 transparent}}
+.k-team-head{font-weight:800;color:#182238;padding-bottom:10px;margin-bottom:10px;border-bottom:2px dashed var(--line)}
+.k-team-p{padding:10px 0;border-bottom:1px dashed #edf0f8}
+.k-team-p:last-child{border-bottom:none}
+.k-team-phead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.k-team-phead b{font-size:14px;color:#182238}
+.k-team-pinfo{font-size:13px;color:#313d75;background:#f6f7ff;border-radius:8px;padding:6px 10px;display:inline-block;margin-bottom:8px}
+
+/* ===== 天王对策 v3：精灵点选单开 + 递进策略树 + 标题旁下一天王 ===== */
+.k-mstripe.active{border-color:var(--blue);background:#eef0ff;box-shadow:0 0 0 3px rgba(88,102,232,.18);transform:translateY(-2px)}
+.k-mpanel{margin:0 0 18px;padding:16px;border:1px solid var(--line);border-radius:14px;background:#fff}
+.k-mpanel-head{display:flex;align-items:center;gap:12px;margin-bottom:10px}
+.k-mpanel-head b{font-size:16px;color:#182238}
+.k-mpanel-thumb{flex:none}
+.k-mpanel-thumb .k-img{width:44px;height:44px}
+.k-mpanel-thumb .k-img img{width:100%;height:100%;object-fit:contain}
+.k-mpanel-info{margin-bottom:12px}
+.k-panel-empty{color:#9ba4b6;font-size:13px;text-align:center;padding:26px 10px;background:#fbfcff;border:1px dashed var(--line);border-radius:12px}
+.k-lineups-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:2px 0 12px}
+.k-lineups-head h4{margin:0;font-size:16px;color:#182238}
+.k-lineups-head .k-next-btn{margin-left:auto}
+.k-root-badge{flex:none;font-size:12px;color:#5866e8;background:#eef0ff;border:1px solid #dbe0ff;padding:2px 9px;border-radius:9px;margin-top:2px}
+.k-att.remark{background:#f6f8ff;border-color:#dbe0ff;color:#5a6aa8}
+.k-tlist{margin-top:4px}
+.k-tnode{}
+.k-trow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 14px;background:#f7f8ff;border:1px solid var(--line);border-radius:10px;margin:6px 0;cursor:pointer;transition:.12s;line-height:1.6;user-select:none}
+.k-trow:hover{border-color:var(--blue);background:#f0f2ff}
+.k-trow.leaf{cursor:default}
+.k-trow.leaf:hover{border-color:var(--line);background:#f7f8ff}
+.k-ticon{width:18px;height:18px;flex:none;display:flex;align-items:center;justify-content:center;color:var(--blue);font-size:12px;background:#fff;border:1px solid var(--line);border-radius:5px;transition:transform .15s}
+.k-trow.open .k-ticon{background:#eef0ff;border-color:var(--blue);transform:rotate(90deg)}
+.k-ticon.leaf{background:transparent;border-color:transparent;color:#b6bccd}
+.k-tlab{font-weight:800;color:var(--blue)}
+.k-top{font-weight:700;color:#c0523f}
+.k-tarr{color:#9ba4b6}
+.k-tatt{font-size:12px;color:#2e9e6b;background:#eef8f2;border:1px solid #cdeeda;padding:2px 9px;border-radius:10px;flex:1;min-width:120px}
+.k-tremc{font-size:12px;color:#7b8498;background:#f6f7ff;border:1px solid var(--line);padding:2px 9px;border-radius:10px;flex:1;min-width:120px}
+.k-tkids{display:none;padding-left:22px;position:relative}
+.k-tkids:before{content:"";position:absolute;left:9px;top:0;bottom:0;width:2px;background:#dfe3fa}
+.k-trow.open ~ .k-tkids{display:block}

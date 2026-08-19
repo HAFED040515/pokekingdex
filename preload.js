@@ -1,4 +1,6 @@
-// 通过 contextBridge 向渲染进程暴露安全的写文件接口（仅限数据文件持久化）。
+// 通过 contextBridge 向渲染进程暴露安全接口：
+//  - dexAPI：图鉴数据持久化（沿用原项目）
+//  - kingAPI：天王策略邀请码在线更新与缓存读写（主进程抓取，渲染层做进度监听）
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('dexAPI', {
@@ -10,5 +12,33 @@ contextBridge.exposeInMainWorld('dexAPI', {
   },
   writeData(payload) {
     return ipcRenderer.invoke('dex:write-data', payload);
+  }
+});
+
+contextBridge.exposeInMainWorld('kingAPI', {
+  // 读取缓存（含完整 kings 数据）
+  readCache() {
+    return ipcRenderer.invoke('king:read-cache');
+  },
+  // 读取元信息（邀请码 / 更新时间 / 指纹，不含大数据）
+  status() {
+    return ipcRenderer.invoke('king:status');
+  },
+  // 提交邀请码并开始在线更新（后台执行，进度经 onProgress 回调推送）
+  update(invite) {
+    return ipcRenderer.invoke('king:update', invite);
+  },
+  cancel() {
+    return ipcRenderer.invoke('king:cancel');
+  },
+  onProgress(callback) {
+    const listener = (_event, payload) => callback && callback(payload);
+    ipcRenderer.on('king:progress', listener);
+    return () => ipcRenderer.removeListener('king:progress', listener);
+  },
+  onDone(callback) {
+    const listener = (_event, payload) => callback && callback(payload);
+    ipcRenderer.on('king:done', listener);
+    return () => ipcRenderer.removeListener('king:done', listener);
   }
 });

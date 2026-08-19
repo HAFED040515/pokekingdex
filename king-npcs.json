@@ -1,0 +1,152 @@
+[
+  {
+    "id": 1,
+    "name": "科拿",
+    "areaCode": "GUANDU",
+    "areaName": "关都"
+  },
+  {
+    "id": 2,
+    "name": "希巴",
+    "areaCode": "GUANDU",
+    "areaName": "关都"
+  },
+  {
+    "id": 3,
+    "name": "菊子",
+    "areaCode": "GUANDU",
+    "areaName": "关都"
+  },
+  {
+    "id": 4,
+    "name": "渡",
+    "areaCode": "GUANDU",
+    "areaName": "关都"
+  },
+  {
+    "id": 5,
+    "name": "小茂",
+    "areaCode": "GUANDU",
+    "areaName": "关都"
+  },
+  {
+    "id": 6,
+    "name": "花月",
+    "areaCode": "FENGYUAN",
+    "areaName": "丰源"
+  },
+  {
+    "id": 7,
+    "name": "芙蓉",
+    "areaCode": "FENGYUAN",
+    "areaName": "丰源"
+  },
+  {
+    "id": 8,
+    "name": "波妮",
+    "areaCode": "FENGYUAN",
+    "areaName": "丰源"
+  },
+  {
+    "id": 9,
+    "name": "源治",
+    "areaCode": "FENGYUAN",
+    "areaName": "丰源"
+  },
+  {
+    "id": 10,
+    "name": "米可利",
+    "areaCode": "FENGYUAN",
+    "areaName": "丰源"
+  },
+  {
+    "id": 11,
+    "name": "式美",
+    "areaCode": "HEZHONG",
+    "areaName": "合众"
+  },
+  {
+    "id": 12,
+    "name": "基玛",
+    "areaCode": "HEZHONG",
+    "areaName": "合众"
+  },
+  {
+    "id": 13,
+    "name": "卡特莉亚",
+    "areaCode": "HEZHONG",
+    "areaName": "合众"
+  },
+  {
+    "id": 14,
+    "name": "练武",
+    "areaCode": "HEZHONG",
+    "areaName": "合众"
+  },
+  {
+    "id": 15,
+    "name": "阿迪克",
+    "areaCode": "HEZHONG",
+    "areaName": "合众"
+  },
+  {
+    "id": 16,
+    "name": "阿柳",
+    "areaCode": "SHENAO",
+    "areaName": "神奥"
+  },
+  {
+    "id": 17,
+    "name": "菊野",
+    "areaCode": "SHENAO",
+    "areaName": "神奥"
+  },
+  {
+    "id": 18,
+    "name": "奥巴",
+    "areaCode": "SHENAO",
+    "areaName": "神奥"
+  },
+  {
+    "id": 19,
+    "name": "五洋",
+    "areaCode": "SHENAO",
+    "areaName": "神奥"
+  },
+  {
+    "id": 20,
+    "name": "希罗娜",
+    "areaCode": "SHENAO",
+    "areaName": "神奥"
+  },
+  {
+    "id": 22,
+    "name": "一树",
+    "areaCode": "CHENGDU",
+    "areaName": "成都"
+  },
+  {
+    "id": 23,
+    "name": "阿桔",
+    "areaCode": "CHENGDU",
+    "areaName": "成都"
+  },
+  {
+    "id": 24,
+    "name": "席巴",
+    "areaCode": "CHENGDU",
+    "areaName": "成都"
+  },
+  {
+    "id": 25,
+    "name": "梨花",
+    "areaCode": "CHENGDU",
+    "areaName": "成都"
+  },
+  {
+    "id": 26,
+    "name": "阿渡",
+    "areaCode": "CHENGDU",
+    "areaName": "成都"
+  }
+]

@@ -1,21 +1,22 @@
 {
-  "name": "pokemon-dex-desktop",
-  "version": "2.0.0",
-  "description": "宝可梦全图鉴查询与捕获标记软件",
+  "name": "pokeking-dex",
+  "version": "1.0.0",
+  "description": "宝可梦图鉴查询与天王应对策略软件",
   "main": "electron-main.js",
-  "author": "Pokemon Dex",
+  "author": "PokeKing Dex",
   "license": "MIT",
   "scripts": {
     "start": "electron .",
-    "build": "electron-builder --win nsis"
+    "build": "electron-builder --win nsis",
+    "build:king": "node tools/build-king-data.js"
   },
   "devDependencies": {
     "electron": "^31.0.0",
     "electron-builder": "^24.13.3"
   },
   "build": {
-    "appId": "com.pokemondex.app",
-    "productName": "宝可梦全图鉴",
+    "appId": "com.pokekingdex.app",
+    "productName": "宝可梦天王图鉴",
     "directories": {
       "output": "dist"
     },
@@ -28,6 +29,9 @@
       "pokemon-data.js",
       "all-pokemon-data.js",
       "evolution-data.js",
+      "king-data.js",
+      "king-npcs.json",
+      "king-img-map.json",
       "images/**/*",
       "manifest.json",
       "sw.js"

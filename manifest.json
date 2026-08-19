@@ -1,7 +1,7 @@
 {
-  "name": "宝可梦全图鉴",
-  "short_name": "宝可梦图鉴",
-  "description": "宝可梦全图鉴查询与捕获标记工具",
+  "name": "宝可梦天王图鉴",
+  "short_name": "天王图鉴",
+  "description": "宝可梦图鉴查询与天王应对策略工具",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#f7f8fc",

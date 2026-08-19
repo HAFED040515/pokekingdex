@@ -2,6 +2,22 @@ node_modules/
 npm-cache/
 .builder-cache/
 dist/
+dist-new/
+dist-v3/
 *.log
 .cache/
 .userdata/**
+
+# 调试/抓取探针脚本（不入库）
+.av*.py
+.bulba*.py
+.dirlist*.py
+.dlheads.py
+.ghlist.py
+.names.js
+.pageprobe.py
+.probe.js
+.probe.py
+.strat.js
+.trainers-list.json
+.wikitest.py

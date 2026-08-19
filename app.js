@@ -441,9 +441,14 @@ function switchView(view) {
   document.querySelectorAll('.side-link').forEach((link) => link.classList.toggle('active', link.dataset.view === view));
   $('#mainView').classList.toggle('hidden', view !== 'main');
   $('#secondaryView').classList.toggle('hidden', view !== 'secondary');
+  $('#kingView').classList.toggle('hidden', view !== 'king');
   if (view === 'secondary' && !secondaryViewRendered) {
     secondaryViewRendered = true;
     renderSecondary();
+  }
+  if (view === 'king' && !kingRendered) {
+    kingRendered = true;
+    renderKing();
   }
 }
 
@@ -577,5 +582,419 @@ async function bootstrap() {
   }
   list = buildMainList();
   render();
+  await initKing();
 }
+// 注：bootstrap() 的调用置于文件末尾（需在所有顶层 let/const 声明之后执行，避免 TDZ）
+
+// ===================== 天王对策模块 =====================
+// 结构：首页（地区标志）→ 地区页（天王标志）→ 详情页（精灵图片条 + 底部队伍策略树）
+const KING_AREA_FIX = { '成都': '城都', '丰源': '丰缘' };
+const KING_REGION_ORDER = { '关都': 0, '城都': 1, '丰缘': 2, '神奥': 3, '合众': 4 };
+const KING_INVITE_KEY = 'king-invite';
+let kingDataSource = Array.isArray(window.KING_DATA) ? window.KING_DATA : []; // 实际生效数据（内置或在线缓存）
+let kingRegions = [];      // [{ id, name, img }]
+let kingSourceMeta = null; // { source, invite, updated }
+let kingRegion = '';       // 当前选中地区（'' = 首页）
+let activeKing = null;     // 当前展开的天王对象（null = 未进入详情）
+let activeMonster = null;  // 当前选中精灵索引（null = 未选中，互斥单开）
+let kingRendered = false;
+let kingUpdating = false;
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function normalizeKings(list) {
+  return (list || [])
+    .map((k) => ({ ...k, areaName: KING_AREA_FIX[k.areaName] || k.areaName || '' }))
+    .sort((a, b) => (KING_REGION_ORDER[a.areaName] ?? 99) - (KING_REGION_ORDER[b.areaName] ?? 99) || a.id - b.id);
+}
+
+function kingMonsters(k) {
+  return k.monsters || [];
+}
+
+function kingImg(m, cls) {
+  if (!m || !m.img) return `<span class="k-img k-noimg ${cls || ''}">${m && m.label ? esc(m.label[0]) : '?'}</span>`;
+  return `<span class="k-img ${cls || ''}"><img src="${m.img}" alt="${esc(m.label || '')}" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.parentElement.classList.add('image-failed');this.remove()}" /></span>`;
+}
+
+// 由当前生效数据构建地区列表（对象数组：{ id, name, img }，图从内置数据兜底）
+function buildKingRegions() {
+  const builtin = Array.isArray(window.KING_REGIONS) ? window.KING_REGIONS : [];
+  const imgOf = {};
+  builtin.forEach((r) => { imgOf[r.name] = r.img || ''; });
+  const names = [...new Set(kingDataSource.map((k) => k.areaName))]
+    .filter(Boolean)
+    .sort((a, b) => (KING_REGION_ORDER[a] ?? 99) - (KING_REGION_ORDER[b] ?? 99));
+  return names.map((name) => ({ id: name, name, img: imgOf[name] || '' }));
+}
+
+// 递进式策略树（参考 pokeking 项目 build_site.py：根卡即显，分支节点点击展开子层）
+function kingRootHtml(s) {
+  if (!s) return '';
+  let h = '<div class="k-root"><span class="k-root-label">⭐ ' + esc(s.label || '总策略') + '</span>';
+  if (s.operate) h += '<span class="k-root-badge">总策略</span>';
+  if (s.operate) h += '<div class="k-root-text">' + esc(s.operate) + '</div>';
+  if (s.attention) h += '<div class="k-att">🔔 注意：' + esc(s.attention) + '</div>';
+  if (s.remark) h += '<div class="k-att remark">💬 ' + esc(s.remark) + '</div>';
+  return h + '</div>';
+}
+
+function kingNodeHtml(n) {
+  if (!n) return '';
+  const kids = n.children || [];
+  const hasKids = kids.length > 0;
+  const att = n.attention ? `<span class="k-tatt">⚠ ${esc(n.attention)}</span>` : '';
+  const rem = n.remark ? `<span class="k-tremc">💬 ${esc(n.remark)}</span>` : '';
+  const icon = hasKids ? '<span class="k-ticon">▸</span>' : '<span class="k-ticon leaf">•</span>';
+  return `<div class="k-tnode">
+    <div class="k-trow${hasKids ? '' : ' leaf'}"${hasKids ? ' onclick="kingTgl(this)"' : ''}>
+      ${icon}
+      ${n.label ? `<span class="k-tlab">${esc(n.label)}</span>` : ''}
+      ${n.operate ? `<span class="k-tarr">→</span><span class="k-top">${esc(n.operate)}</span>` : ''}
+      ${att}${rem}
+    </div>
+    ${hasKids ? `<div class="k-tkids">${kids.map((c) => kingNodeHtml(c)).join('')}</div>` : ''}
+  </div>`;
+}
+
+function kingTgl(el) { el.classList.toggle('open'); }
+
+function kingStrategyTreeHtml(s) {
+  if (!s) return '';
+  let h = kingRootHtml(s);
+  const kids = s.children || [];
+  if (kids.length) h += `<div class="k-tlist">${kids.map((c) => kingNodeHtml(c)).join('')}</div>`;
+  return h;
+}
+
+// 地区页天王卡片：以天王招牌精灵图作为标志
+function kingCardHtml(k) {
+  const ms = kingMonsters(k);
+  const withStrategy = ms.filter((m) => m.strategy && (m.strategy.operate || m.strategy.attention || (m.strategy.children || []).length)).length;
+  return `<button class="k-king-card" data-kid="${k.id}">
+    <span class="k-king-img">${k.img
+      ? `<img src="${k.img}" alt="${esc(k.name)}" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.parentElement.classList.add('image-failed')}" />`
+      : `<span class="k-area-fallback">${esc(k.name[0])}</span>`}</span>
+    <span class="k-king-meta"><b>${esc(k.name)}</b><small>${ms.length} 只精灵 · 有策略 ${withStrategy} 只</small></span>
+    <span class="k-king-arrow">›</span>
+  </button>`;
+}
+
+function refreshKingStatus() {
+  const el = $('#kingInviteStatus');
+  if (kingSourceMeta) {
+    el.textContent = `${kingSourceMeta.source}（${kingSourceMeta.invite}${kingSourceMeta.updated ? ' · ' + kingSourceMeta.updated : ''} 更新）`;
+  } else {
+    el.textContent = `内置数据（${kingDataSource.length} 位天王）`;
+  }
+  return el;
+}
+
+function setKingStatus(text) {
+  const el = refreshKingStatus();
+  el.textContent = text;
+  return el;
+}
+
+function updateKingResultCount() {
+  const countEl = $('#kingResultCount');
+  if (activeKing) countEl.textContent = `${kingMonsters(activeKing).length} 只精灵`;
+  else if (kingRegion) countEl.textContent = `${kingDataSource.filter((k) => k.areaName === kingRegion).length} 位天王`;
+  else countEl.textContent = `共 ${kingDataSource.length} 位天王`;
+}
+
+// 总调度：首页（地区）→ 地区页（天王）→ 详情页（精灵+队伍策略）
+function renderKing() {
+  if (!kingRendered) return;
+  refreshKingStatus();
+  updateKingResultCount();
+  const inSub = !!kingRegion || !!activeKing;
+  $('#kingHomePage').classList.toggle('hidden', inSub);
+  $('#kingSubPage').classList.toggle('hidden', !inSub);
+  // 「下一个天王」右上角按钮仅地区页展示；详情页内嵌到「队伍配置与应对策略」标题旁
+  $('#kingNextBtn').classList.toggle('hidden', !(kingRegion && !activeKing));
+  $('#kingEmpty').classList.add('hidden');
+  updateKingNextBtn();
+  if (activeKing) { renderKingDetail(); return; }
+  if (activeMonster != null) activeMonster = null;
+  if (kingRegion) { renderKingGrid(); return; }
+  renderKingHome();
+}
+
+// 首页：仅显示地区（带代表性标志图）
+function renderKingHome() {
+  $('#kingViewTitle').textContent = '天王应对策略';
+  $('#kingViewTip').textContent = `共 ${kingDataSource.length} 位天王 · ${kingDataSource.reduce((n, k) => n + kingMonsters(k).length, 0)} 条精灵策略。选择地区查看对应的天王与应对策略。`;
+  const counts = {};
+  kingDataSource.forEach((k) => { counts[k.areaName] = (counts[k.areaName] || 0) + 1; });
+  const grid = $('#kingAreaGrid');
+  grid.innerHTML = kingRegions.map((r) => `
+    <button class="k-area-card" data-area="${esc(r.name)}">
+      <span class="k-area-img">${r.img
+        ? `<img src="${r.img}" alt="${esc(r.name)}" loading="lazy" onerror="if(!this.dataset.f){this.dataset.f=1;this.parentElement.classList.add('image-failed')}" />`
+        : `<span class="k-area-fallback">${esc(r.name[0])}</span>`}</span>
+      <span class="k-area-name">${esc(r.name)}</span>
+      <span class="k-area-count">${counts[r.name] || 0} 位天王</span>
+    </button>`).join('');
+  grid.querySelectorAll('.k-area-card').forEach((card) => {
+    card.onclick = () => { kingRegion = card.dataset.area; activeKing = null; renderKing(); };
+  });
+}
+
+// 地区页：该地区天王网格（天王图标志）
+function renderKingGrid() {
+  $('#kingViewTitle').textContent = `${kingRegion} · 天王列表`;
+  $('#kingViewTip').textContent = `${kingRegion} 共 ${kingDataSource.filter((k) => k.areaName === kingRegion).length} 位天王，点击查看应对策略。`;
+  const list = kingDataSource.filter((k) => k.areaName === kingRegion);
+  const body = $('#kingBody');
+  $('#kingEmpty').classList.toggle('hidden', list.length > 0);
+  body.innerHTML = `<div class="k-crumbs"><button class="k-back">← 地区首页</button><b>${esc(kingRegion)}</b></div>
+    <div class="k-king-grid">${list.map(kingCardHtml).join('')}</div>`;
+  body.querySelector('.k-back').onclick = () => { kingRegion = ''; activeKing = null; renderKing(); };
+  body.querySelectorAll('.k-king-card').forEach((card) => {
+    card.onclick = () => {
+      activeKing = kingDataSource.find((k) => String(k.id) === card.dataset.kid) || null;
+      renderKing();
+    };
+  });
+}
+
+// 右上角「下一个天王」：按全局顺序跳到下一位；地区页从该地区第一位开始；末尾回到第一位
+function kingNext() {
+  if (!kingDataSource.length) return;
+  const ordered = kingDataSource;
+  let idx = activeKing ? ordered.findIndex((k) => String(k.id) === String(activeKing.id)) : -1;
+  if (idx < 0 && kingRegion) idx = ordered.findIndex((k) => k.areaName === kingRegion) - 1;
+  const next = ordered[(idx + 1) % ordered.length];
+  activeKing = next;
+  kingRegion = next.areaName;
+  activeMonster = null;
+  renderKing();
+  window.scrollTo({ top: 0 });
+}
+
+function updateKingNextBtn() {
+  const btn = $('#kingNextBtn');
+  if (!btn) return;
+  btn.textContent = '下一个天王 ›';
+  btn.disabled = !kingDataSource.length;
+}
+
+function teamPlayersOf(t) {
+  return ((t && t.players) || []).filter((p) => p && typeof p === 'object');
+}
+
+// 单只精灵的明细行（队伍配置中仅显示名称与特性/道具/技能，策略在精灵详情区展示）
+function monsterInfoRow(m, pname) {
+  const info = m ? (m.info || {}) : {};
+  const tags = [
+    (info.characteristicSet || []).length ? `特性：${esc((info.characteristicSet || []).join('、'))}` : '',
+    (info.propSet || []).length ? `道具：${esc((info.propSet || []).join('、'))}` : '',
+    (info.skillSet || []).length ? `技能：${esc((info.skillSet || []).join('、'))}` : ''
+  ].filter(Boolean).join('');
+  return `<div class="k-team-p">
+    <div class="k-team-phead"><b>${esc((m && m.label) || pname || '未知精灵')}</b></div>
+    ${tags ? `<div class="k-team-pinfo">${tags}</div>` : ''}
+  </div>`;
+}
+
+// 队伍卡片：队名 + 精灵明细（文字，无图标）+ 每只精灵的应对策略树
+function teamCardHtml(k, t, ti) {
+  const teamIdx = ti + 1;
+  const players = teamPlayersOf(t);
+  const rows = players.length
+    ? players.map((p) => {
+        const m = kingMonsters(k).find((mm) => mm.label === p.name) || null;
+        return monsterInfoRow(m, p.name);
+      }).join('')
+    : '<p class="k-none">暂无阵容数据</p>';
+  return `<section class="k-team-card" data-team="${teamIdx}">
+    <header class="k-team-head">${esc(t.idx || `${teamIdx} 号队伍`)}</header>
+    ${rows}
+  </section>`;
+}
+
+// 未归属任何队伍的精灵（无 lineupSet 且不在任一队伍阵容中）
+function orphanMonsters(k) {
+  return kingMonsters(k).filter((m) => {
+    if (m.info && Array.isArray(m.info.lineupSet) && m.info.lineupSet.length) return false;
+    return !(k.lineups || []).some((t) => teamPlayersOf(t).some((p) => p.name === m.label));
+  });
+}
+
+function renderKingDetail() {
+  const k = activeKing;
+  const body = $('#kingBody');
+  $('#kingEmpty').classList.add('hidden');
+  if (!k) { renderKingGrid(); return; }
+  $('#kingViewTitle').textContent = `${k.name} · ${k.areaName}`;
+  $('#kingViewTip').textContent = '点击上方精灵图片查看该精灵的应对策略；再点其他精灵可切换，再次点击同一只可收起。';
+  const ms = kingMonsters(k);
+  if (activeMonster != null && activeMonster >= ms.length) activeMonster = null;
+  const stripe = ms.map((m, i) => `<button class="k-mstripe${i === activeMonster ? ' active' : ''}" data-mid="${i}" title="${esc(m.label || '')}">${kingImg(m, 'k-mstripe-img')}</button>`).join('');
+  // 队伍配置放到最下面（仅精灵明细，不含策略树）
+  const teams = (k.lineups || []).map((t, i) => teamCardHtml(k, t, i)).join('');
+  const orphs = orphanMonsters(k);
+  const orphanHtml = orphs.length
+    ? `<section class="k-team-card" data-team="orphan"><header class="k-team-head">全队通用策略</header>${orphs.map((m) => monsterInfoRow(m, m.label)).join('')}</section>`
+    : '';
+  body.innerHTML = `
+    <div class="k-crumbs"><button class="k-back">← ${esc(k.areaName)} 天王列表</button><b>${esc(k.name)}（${ms.length} 只）</b></div>
+    ${ms.length ? `<div class="k-stripe">${stripe}</div>` : ''}
+    <div class="k-mpanel" id="kingMonsterPanel">
+      <div class="k-panel-empty">点击上方精灵图片，查看该精灵的应对策略</div>
+    </div>
+    <section class="k-lineups">
+      <div class="k-lineups-head"><h4>队伍配置与应对策略</h4><button class="k-next-btn" id="kingDetailNext" title="切换到下一位天王">下一个天王 ›</button></div>
+      ${teams}${orphanHtml}
+    </section>
+  `;
+  body.querySelector('.k-back').onclick = () => { activeKing = null; activeMonster = null; renderKing(); };
+  body.querySelector('#kingDetailNext').onclick = () => kingNext();
+  renderKingMonsterPanel(activeMonster != null ? ms[activeMonster] : null);
+  body.querySelectorAll('.k-mstripe').forEach((btn) => {
+    btn.onclick = () => setActiveMonster(Number(btn.dataset.mid));
+  });
+}
+
+// 切换选中精灵（互斥单开：换一只则去掉原来显示新的；同点一只收起）
+function setActiveMonster(i) {
+  activeMonster = (i === activeMonster) ? null : i;
+  document.querySelectorAll('#kingBody .k-mstripe').forEach((btn) => {
+    btn.classList.toggle('active', Number(btn.dataset.mid) === activeMonster);
+  });
+  renderKingMonsterPanel(activeMonster != null ? kingMonsters(activeKing)[activeMonster] : null);
+}
+
+// 精灵策略详情区：仅渲染选中精灵的递进式应对策略（未选中显示占位）
+function renderKingMonsterPanel(m) {
+  const panel = $('#kingMonsterPanel');
+  if (!panel) return;
+  if (!m) {
+    panel.innerHTML = '<div class="k-panel-empty">点击上方精灵图片，查看该精灵的应对策略</div>';
+    return;
+  }
+  const info = m.info || {};
+  const tags = [
+    (info.characteristicSet || []).length ? `特性：${esc((info.characteristicSet || []).join('、'))}` : '',
+    (info.propSet || []).length ? `道具：${esc((info.propSet || []).join('、'))}` : '',
+    (info.skillSet || []).length ? `技能：${esc((info.skillSet || []).join('、'))}` : ''
+  ].filter(Boolean).join('');
+  const s = m.strategy || {};
+  const hasStrategy = !!(s.operate || s.attention || (s.children || []).length);
+  let h = `<div class="k-mpanel-head"><span class="k-mpanel-thumb">${kingImg(m, 'k-mpanel-thumb-img')}</span><div><b>${esc(m.label || '')}</b>${hasStrategy ? '<span class="k-badge">应对策略</span>' : '<span class="k-badge miss">无策略</span>'}</div></div>`;
+  if (tags) h += `<div class="k-team-pinfo k-mpanel-info">${tags}</div>`;
+  h += hasStrategy
+    ? kingStrategyTreeHtml(s)
+    : '<p class="k-none">暂无策略数据</p>';
+  panel.innerHTML = h;
+}
+
+// ---- 邀请码在线更新（仅首页展示；桌面版生效） ----
+function setupKingInvite() {
+  const input = $('#kingInviteInput');
+  const saved = localStorage.getItem(KING_INVITE_KEY);
+  if (saved) input.value = saved;
+
+  $('#kingInviteBtn').onclick = bindKingInvite;
+  $('#kingRefreshBtn').onclick = refreshKingData;
+  $('#kingCancelBtn').onclick = () => { if (window.kingAPI) window.kingAPI.cancel(); };
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') bindKingInvite(); });
+
+  if (!window.kingAPI) {
+    input.disabled = true;
+    $('#kingInviteBtn').disabled = true;
+    $('#kingRefreshBtn').disabled = true;
+    setKingStatus('浏览器版使用内置数据；在线更新仅桌面版可用');
+    return;
+  }
+  window.kingAPI.onProgress((p) => onKingProgress(p));
+  window.kingAPI.onDone((p) => onKingDone(p));
+}
+
+function onKingProgress(p) {
+  if (!p) return;
+  if (p.phase === 'king') setKingStatus(`更新中 ${p.index}/${p.total}：${p.text}`);
+  else if (p.phase === 'king-error') setKingStatus(p.text);
+  else setKingStatus(p.text || '更新中…');
+}
+
+async function onKingDone(p) {
+  kingUpdating = false;
+  $('#kingInviteBtn').disabled = false;
+  $('#kingRefreshBtn').disabled = false;
+  $('#kingCancelBtn').classList.add('hidden');
+  if (p && p.ok) {
+    if (p.changed === false) {
+      setKingStatus('检查完成，内容与上次一致，无需更新');
+      return;
+    }
+    if (window.kingAPI) {
+      try {
+        const cached = await window.kingAPI.readCache();
+        if (cached && Array.isArray(cached.kings) && cached.kings.length >= 10) {
+          kingDataSource = normalizeKings(cached.kings);
+          kingRegions = buildKingRegions();
+          kingSourceMeta = { source: '在线数据', invite: cached.invite, updated: cached.updated };
+          renderKing();
+          setKingStatus(`更新成功：${cached.invite}（${cached.updated} 更新）`);
+          return;
+        }
+      } catch (err) { /* ignore */ }
+    }
+    setKingStatus('更新成功');
+  } else {
+    setKingStatus('更新失败：' + ((p && p.error) || '未知错误'));
+  }
+}
+
+// 绑定：校验并保存邀请码后触发更新
+function bindKingInvite() {
+  const invite = String($('#kingInviteInput').value || '').trim();
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(invite)) { setKingStatus('请输入有效邀请码'); return; }
+  localStorage.setItem(KING_INVITE_KEY, invite);
+  startKingUpdate(invite);
+}
+
+// 更新：使用已保存的邀请码重新抓取
+function refreshKingData() {
+  const saved = localStorage.getItem(KING_INVITE_KEY);
+  if (!saved) { setKingStatus('请先输入邀请码并点击「绑定」'); return; }
+  startKingUpdate(saved);
+}
+
+async function startKingUpdate(invite) {
+  if (kingUpdating) return;
+  if (!window.kingAPI) { setKingStatus('在线更新仅桌面版可用'); return; }
+  kingUpdating = true;
+  $('#kingInviteBtn').disabled = true;
+  $('#kingRefreshBtn').disabled = true;
+  $('#kingCancelBtn').classList.remove('hidden');
+  setKingStatus('正在连接服务器…');
+  const res = await window.kingAPI.update(invite);
+  if (!res.ok) onKingDone({ ok: false, error: res.error });
+}
+
+// 初始化：归一化内置数据 → 桌面端优先加载在线缓存 → 绑定邀请码事件
+async function initKing() {
+  kingDataSource = normalizeKings(kingDataSource);
+  kingRegions = buildKingRegions();
+  if (window.kingAPI) {
+    try {
+      const cached = await window.kingAPI.readCache();
+      if (cached && Array.isArray(cached.kings) && cached.kings.length >= 10) {
+        kingDataSource = normalizeKings(cached.kings);
+        kingRegions = buildKingRegions();
+        kingSourceMeta = { source: '在线数据', invite: cached.invite, updated: cached.updated };
+      }
+    } catch (err) { /* 读缓存失败回退内置数据 */ }
+  }
+  setupKingInvite();
+}
+
+$('#kingNextBtn').onclick = kingNext;
+
+// 启动引导（置于文件末尾：确保所有顶层 let/const 已初始化，避免 TDZ）
 bootstrap();
