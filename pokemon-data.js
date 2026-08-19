@@ -202,13 +202,7 @@ window.POKEMON_DATA = [
         "location": "冠军之路山洞",
         "obtain": "非常"
     },
-    {
-        "id": "217",
-        "name": "圈圈熊",
-        "region": "关都",
-        "location": "冠军之路山洞",
-        "obtain": "怪群"
-    },
+    
     {
         "id": "143",
         "name": "卡比兽",
@@ -272,13 +266,7 @@ window.POKEMON_DATA = [
         "location": "无人发电厂内部",
         "obtain": "怪群"
     },
-    {
-        "id": "176",
-        "name": "波克基古",
-        "region": "关都",
-        "location": "五之岛",
-        "obtain": "香水"
-    },
+    
     {
         "id": "187",
         "name": "毽子草",
@@ -497,8 +485,8 @@ window.POKEMON_DATA = [
         "obtain": "常见"
     },
     {
-        "id": "022",
-        "name": "大嘴雀",
+        "id": "227",
+        "name": "盔甲鸟",
         "region": "城都",
         "location": "45号道路",
         "obtain": "稀有"
@@ -665,12 +653,13 @@ window.POKEMON_DATA = [
         "obtain": "非常"
     },
     {
-        "id": "205",
-        "name": "佛烈托斯",
+        "id": "265",
+        "name": "刺尾虫",
         "region": "丰缘",
-        "location": "101号道路",
-        "obtain": "非常"
+        "location": "橙华森林",
+        "obtain": "常见"
     },
+    
     {
         "id": "341",
         "name": "龙虾小兵",
@@ -972,13 +961,7 @@ window.POKEMON_DATA = [
         "location": "浅滩洞穴",
         "obtain": "常见"
     },
-    {
-        "id": "364",
-        "name": "海魔狮",
-        "region": "丰缘",
-        "location": "浅滩洞穴",
-        "obtain": "非常"
-    },
+    
     {
         "id": "324",
         "name": "煤炭龟",
@@ -1147,13 +1130,7 @@ window.POKEMON_DATA = [
         "location": "209号道路山洞(夜晚)",
         "obtain": "怪群"
     },
-    {
-        "id": "212",
-        "name": "巨钳螳螂",
-        "region": "神奥",
-        "location": "210号道路",
-        "obtain": "香水"
-    },
+    
     {
         "id": "390",
         "name": "小火焰猴",
@@ -1196,20 +1173,8 @@ window.POKEMON_DATA = [
         "location": "214号道路",
         "obtain": "群怪"
     },
-    {
-        "id": "414",
-        "name": "绅士蛾",
-        "region": "神奥",
-        "location": "214号道路",
-        "obtain": "香水"
-    },
-    {
-        "id": "044",
-        "name": "臭臭花",
-        "region": "神奥",
-        "location": "216号道路",
-        "obtain": "稀有"
-    },
+    
+    
     {
         "id": "459",
         "name": "雪笠怪",
@@ -1245,20 +1210,8 @@ window.POKEMON_DATA = [
         "location": "226号道路厉害钓竿",
         "obtain": "少见"
     },
-    {
-        "id": "450",
-        "name": "河马兽",
-        "region": "神奥",
-        "location": "228号道路",
-        "obtain": "常见"
-    },
-    {
-        "id": "452",
-        "name": "龙王蝎",
-        "region": "神奥",
-        "location": "228号道路",
-        "obtain": "香水"
-    },
+    
+    
     {
         "id": "123",
         "name": "飞天螳螂",
@@ -1266,20 +1219,8 @@ window.POKEMON_DATA = [
         "location": "229号道路",
         "obtain": "常见"
     },
-    {
-        "id": "416",
-        "name": "蜂女王",
-        "region": "神奥",
-        "location": "229号道路",
-        "obtain": "香水"
-    },
-    {
-        "id": "432",
-        "name": "东施喵",
-        "region": "神奥",
-        "location": "229号道路",
-        "obtain": "怪群"
-    },
+    
+    
     {
         "id": "283",
         "name": "溜溜糖球",
@@ -1288,11 +1229,11 @@ window.POKEMON_DATA = [
         "obtain": "非常"
     },
     {
-        "id": "042",
-        "name": "大嘴蝠",
+        "id": "427",
+        "name": "卷卷耳",
         "region": "神奥",
         "location": "百代森林",
-        "obtain": "怪群"
+        "obtain": "非常"
     },
     {
         "id": "455",
@@ -1308,13 +1249,7 @@ window.POKEMON_DATA = [
         "location": "多多罗铁工厂(白天/清晨)",
         "obtain": "怪群"
     },
-    {
-        "id": "064",
-        "name": "勇基拉",
-        "region": "神奥",
-        "location": "冠军之路山洞",
-        "obtain": "怪群"
-    },
+    
     {
         "id": "442",
         "name": "花岩怪",
@@ -1434,13 +1369,7 @@ window.POKEMON_DATA = [
         "location": "12号道路",
         "obtain": "稀有"
     },
-    {
-        "id": "426",
-        "name": "随风球",
-        "region": "合众",
-        "location": "11号道路深草丛",
-        "obtain": "怪群"
-    },
+    
     {
         "id": "039",
         "name": "胖丁",

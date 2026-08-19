@@ -1,6 +1,6 @@
 {
   "name": "pokemon-dex-desktop",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "宝可梦全图鉴查询与捕获标记软件",
   "main": "electron-main.js",
   "author": "Pokemon Dex",
@@ -21,6 +21,7 @@
     },
     "files": [
       "electron-main.js",
+      "preload.js",
       "index.html",
       "styles.css",
       "app.js",

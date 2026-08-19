@@ -15,14 +15,14 @@
   <main class="app-shell">
     <header class="topbar">
       <div class="brand"><span class="brand-ball"><img src="images/icon.png" alt="宝可梦全图鉴" /></span><div><p class="eyebrow">MY POKÉDEX</p><h1>宝可梦全图鉴</h1></div></div>
-      <div class="top-actions"><div class="sync-badge"><span></span>本地保存</div><button class="reset-btn" id="resetBtn" title="清空全部捕获进度">⟲ 重置进度</button></div>
+      <div class="top-actions"><div class="sync-badge"><span></span>本地保存</div><button class="reset-btn" id="resetBtn" title="清空全部捕获进度">⟲ 重置进度</button><button class="admin-btn" id="adminBtn" title="新增或修改宝可梦数据（需管理员密码）">⚙ 管理</button></div>
     </header>
     <section class="content" id="mainView"><section class="hero"><div><p class="eyebrow">收集进度</p><h2><strong id="caughtCount">0</strong> <small>/ <span id="totalCount">0</span> 已收集</small></h2><div class="progress"><i id="progressBar"></i></div></div><div class="progress-percent" id="progressPercent">0%</div></section><div class="toolbar"><label class="search"><span>⌕</span><input id="searchInput" placeholder="搜索名称或编号..." autocomplete="off" /></label><div class="filters" role="tablist"><button class="filter" data-filter="all">全部 <b id="allCount">0</b></button><button class="filter" data-filter="caught">已获得 <b id="caughtFilterCount">0</b></button><button class="filter active" data-filter="uncaught">未获得 <b id="uncaughtCount">0</b></button></div></div><div class="section-heading"><div><p class="eyebrow">图鉴列表</p><h3 id="resultTitle">全部宝可梦</h3></div><span id="resultCount"></span></div><div class="dex-grid" id="dexGrid"></div><div class="empty hidden" id="emptyState">没有找到匹配的宝可梦</div></section>
     <section class="content hidden" id="secondaryView">
       <div class="section-heading"><div><p class="eyebrow">同步结果</p><h3>全图鉴</h3></div></div>
       <section class="hero"><div><p class="eyebrow">全图鉴收集进度</p><h2><strong id="secCaughtCount">0</strong> <small>/ <span id="secTotalCount">0</span> 已收集</small></h2><div class="progress"><i id="secProgressBar"></i></div></div><div class="progress-percent" id="secProgressPercent">0%</div></section>
       <div class="toolbar"><label class="search sec-search"><span>⌕</span><input id="secSearchInput" placeholder="搜索名称或编号..." autocomplete="off" /></label><div class="filters" role="tablist"><button class="filter active" data-secfilter="unconfirmed">未确认 <b id="secondaryUnconfirmedCount">0</b></button><button class="filter" data-secfilter="caught">已获得 <b id="secondaryCaughtCount">0</b></button></div><div class="sec-selects"><select id="secTypeSelect" aria-label="按类型筛选"><option value="">全部类型</option></select><select id="secRegionSelect" aria-label="按地区筛选"><option value="">全部地区</option></select></div></div>
-      <section class="secondary-group"><div class="subheading"><h3>全图鉴</h3><span id="secondaryResultCount"></span></div><p class="view-tip">全图鉴共 602 只宝可梦，初始全部处于“未确认”列表，点击卡片标记已确认后会自动移入“已获得”。</p><div class="region-nav hidden" id="secRegionNav"></div><div id="secondaryCaughtGrid"></div><div class="empty hidden" id="secondaryCaughtEmpty">暂无数据</div></section>
+      <section class="secondary-group"><div class="subheading"><h3>全图鉴</h3><span id="secondaryResultCount"></span></div><p class="view-tip" id="secViewTip">全图鉴共 602 只宝可梦，按图鉴编号从小到大排列，初始全部处于“未确认”列表，点击卡片标记已确认后会自动移入“已获得”。</p><div class="region-nav hidden" id="secRegionNav"></div><div id="secondaryCaughtGrid"></div><div class="empty hidden" id="secondaryCaughtEmpty">暂无数据</div></section>
     </section>
   </main>
   <div class="modal hidden" id="detailModal">
@@ -30,6 +30,42 @@
     <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="detailName">
       <button class="modal-close" id="modalClose" aria-label="关闭">×</button>
       <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+  <div class="modal hidden" id="adminModal">
+    <div class="modal-backdrop" id="adminBackdrop"></div>
+    <div class="modal-card admin-card" role="dialog" aria-modal="true" aria-label="数据管理">
+      <button class="modal-close" id="adminClose" aria-label="关闭">×</button>
+      <div class="admin-lock" id="adminLock">
+        <h2 class="admin-title">管理员验证</h2>
+        <p class="admin-tip">新增 / 修改主界面宝可梦数据需要管理员权限</p>
+        <input class="admin-input" id="adminPassword" type="password" placeholder="输入管理员密码" autocomplete="off" />
+        <div class="admin-error hidden" id="adminError">密码错误，请重试</div>
+        <button class="admin-btn primary" id="adminUnlockBtn">解锁</button>
+      </div>
+      <div class="admin-panel hidden" id="adminPanel">
+        <div class="admin-panel-top">
+          <h2 class="admin-title">数据管理</h2>
+          <button class="admin-add" id="adminNewBtn">+ 新增条目</button>
+        </div>
+        <p class="admin-tip">在左侧选择条目进行修改，或点击「+ 新增条目」录入新宝可梦；编号可修改（改编号＝原条目移除＋新条目生成）。保存后自动写入数据文件永久保留。</p>
+        <div class="admin-layout">
+          <div class="admin-col">
+            <input class="admin-input" id="adminListSearch" placeholder="搜索编号 / 名称 / 地区 / 地点..." autocomplete="off" />
+            <div class="admin-list" id="adminList"></div>
+          </div>
+          <div class="admin-col">
+            <h3 class="admin-form-title" id="adminFormTitle">新增条目</h3>
+            <input type="hidden" id="adminPrevId" />
+            <label class="admin-field"><span>编号</span><input class="admin-input" id="adminNewId" placeholder="如 084" autocomplete="off" /></label>
+            <label class="admin-field"><span>名称</span><input class="admin-input" id="adminName" placeholder="如 皮卡丘" autocomplete="off" /></label>
+            <label class="admin-field"><span>地区</span><input class="admin-input" id="adminRegion" placeholder="如 关都" autocomplete="off" /></label>
+            <label class="admin-field"><span>地点</span><input class="admin-input" id="adminLocation" placeholder="如 1号道路 / 常磐森林" autocomplete="off" /></label>
+            <label class="admin-field"><span>获得方式</span><input class="admin-input" id="adminObtain" placeholder="如 常见 / 非常 / 罕见" autocomplete="off" /></label>
+            <div class="admin-actions"><button class="admin-btn primary" id="adminSaveBtn">保存（自动写文件）</button><button class="admin-btn ghost" id="adminExportBtn">立即写入文件</button><button class="admin-btn ghost" id="adminCancelBtn">关闭</button></div>
+          </div>
+        </div>
+      </div>
     </div>
   </div>
   <script src="pokemon-data.js"></script>

@@ -1,8 +1,128 @@
-// 主界面数据：捕捉顺序表中的 290 只精灵。
-const seed = Array.isArray(window.POKEMON_DATA) ? window.POKEMON_DATA : [];
+// 主界面数据：捕捉顺序表中的 277 只精灵。
+let seed = Array.isArray(window.POKEMON_DATA) ? window.POKEMON_DATA : [];
 
 // 副界面数据：完整全图鉴中的 602 只精灵，只用于查找进化形态和展示同步结果。
 const allSeed = Array.isArray(window.ALL_POKEMON_DATA) ? window.ALL_POKEMON_DATA : seed;
+
+// ---- 数据管理（新增 / 修改）：仅管理员可用 ----
+const OVERRIDE_KEY = 'pokemon-overrides';
+// 管理模式密码：默认 clearlove777，如需修改请直接编辑此处（README 中同步说明）。
+const ADMIN_PASSWORD = 'clearlove777';
+// 地区按世代顺序排列：关都 → 城都 → 丰缘 → 神奥 → 合众。
+const REGION_ORDER = { '关都': 0, '城都': 1, '丰缘': 2, '神奥': 3, '合众': 4 };
+let adminUnlocked = sessionStorage.getItem('pokemon-admin') === '1';
+// 主界面生效列表：原清单 + 管理新增/修改，构建时按地区世代序、道路编号升序排好。
+let list = buildMainList();
+
+function loadOverrides() {
+  try { return JSON.parse(localStorage.getItem(OVERRIDE_KEY) || '{}'); } catch (err) { return {}; }
+}
+function saveOverrides(map) {
+  localStorage.setItem(OVERRIDE_KEY, JSON.stringify(map));
+}
+// 从地点文本提取第一个数字作为道路编号；无数字（森林/洞穴等非具体道路）视为无穷大。
+function locationNumber(location) {
+  const m = String(location || '').match(/\d+/);
+  return m ? Number(m[0]) : Infinity;
+}
+// 主界面排序：地区按世代顺序；地区内先按道路编号从小到大，非具体道路排在该地区最后。
+function compareMain(a, b) {
+  const ra = REGION_ORDER[a.region] ?? 99;
+  const rb = REGION_ORDER[b.region] ?? 99;
+  if (ra !== rb) return ra - rb;
+  const la = locationNumber(a.location);
+  const lb = locationNumber(b.location);
+  const aRoad = la !== Infinity;
+  const bRoad = lb !== Infinity;
+  if (aRoad !== bRoad) return aRoad ? -1 : 1;
+  if (la !== lb) return la - lb;
+  return String(a.location || '').localeCompare(String(b.location || ''), 'zh');
+}
+// 生效列表 = 原清单（剔除管理删除的条目）+ 管理新增/修改（同编号覆盖），并统一排序。
+function buildMainList() {
+  const overrides = loadOverrides();
+  const removed = new Set(overrides.__removed || []);
+  const map = new Map(seed.filter((p) => !removed.has(p.id)).map((p) => [p.id, p]));
+  Object.entries(overrides).forEach(([key, p]) => {
+    if (key === '__removed' || !p || !p.id) return;
+    map.set(p.id, { ...(map.get(p.id) || {}), ...p });
+  });
+  return [...map.values()].sort(compareMain);
+}
+// 保存一条新增/修改记录后重建生效列表；prevId 与原编号不同时视为修改编号（原条目移除）。
+function applyOverride(entry, prevId) {
+  const id = normId(entry.id);
+  const overrides = loadOverrides();
+  if (prevId && prevId !== id) {
+    if (seed.some((p) => p.id === prevId)) {
+      overrides.__removed = overrides.__removed || [];
+      if (!overrides.__removed.includes(prevId)) overrides.__removed.push(prevId);
+    } else {
+      delete overrides[prevId];
+    }
+  }
+  overrides[id] = {
+    id,
+    name: String(entry.name || '').trim(),
+    region: String(entry.region || '').trim(),
+    location: String(entry.location || '').trim(),
+    obtain: String(entry.obtain || '').trim(),
+  };
+  saveOverrides(overrides);
+  saveState(); // 覆盖数据同步到桌面端数据文件
+  list = buildMainList();
+}
+
+// 生成数据源文件内容（包含管理新增/修改/删除后的完整生效数据）。
+function buildDataFileContent() {
+  const body = JSON.stringify(
+    list.map((p) => ({ id: p.id, name: p.name, region: p.region, location: p.location, obtain: p.obtain })),
+    null,
+    4
+  );
+  return `window.POKEMON_DATA = ${body};\n`;
+}
+
+// 将数据持久化到文件：桌面版写入源文件（开发模式直写项目目录，打包模式弹窗选位置），浏览器导出下载。
+async function persistToFile() {
+  const content = buildDataFileContent();
+  if (window.dexAPI) {
+    try {
+      const res = await window.dexAPI.saveDataFile({ fileName: 'pokemon-data.js', content });
+      if (res && res.ok) {
+        alert(`已永久保存到文件：${res.filePath}`);
+        // 开发版已直写项目源文件，覆盖缓存是冗余的，直接清除；
+        // 打包版保存到用户数据目录，保留覆盖缓存（同在 userData 下，重启后修改仍生效）。
+        if (res.mode === 'direct') {
+          // file 内容 = 当前生效数据，回流为内存数据源后清除覆盖缓存，保证界面与文件一致。
+          seed = list.map((p) => ({ id: p.id, name: p.name, region: p.region, location: p.location, obtain: p.obtain }));
+          localStorage.removeItem(OVERRIDE_KEY);
+          list = buildMainList();
+          saveState(); // 数据文件中的覆盖信息同步清空
+          render();
+          if (secondaryViewRendered) renderSecondary(); // 数据回流后全图鉴同步刷新
+        }
+        return true;
+      }
+      if (res && res.canceled) { alert('已取消保存，改动仍保留在本地（浏览器存储中）。'); return false; }
+      alert('保存失败：' + (res && res.error) + '\n改动仍保留在本地（浏览器存储中）。');
+      return false;
+    } catch (err) {
+      alert('保存失败：' + err + '\n改动仍保留在本地（浏览器存储中）。');
+      return false;
+    }
+  } else {
+    // 浏览器 / PWA：生成文件供下载，替换项目中同名源文件即可永久生效。
+    const blob = new Blob([content], { type: 'text/javascript;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'pokemon-data.js';
+    a.click();
+    URL.revokeObjectURL(a.href);
+    alert('已导出 pokemon-data.js。请将文件放回项目根目录替换原文件，即可永久保存。');
+    return true;
+  }
+}
 
 const SAVE_KEY = 'pokemon-state';
 const savedState = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
@@ -23,18 +143,42 @@ let secondaryViewRendered = false;
 
 const $ = (selector) => document.querySelector(selector);
 
+// 保存进度（已确认列表 + 管理覆盖数据）：同时写入 localStorage 与桌面端数据文件（双写兜底，
+// 保证便携版关闭重开、甚至本地存储被清除时数据仍能从 userData/pokemon-data.json 恢复）。
 function saveState() {
   localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+  if (window.dexAPI) {
+    try {
+      window.dexAPI.writeData({ caught: state.caught || [], overrides: loadOverrides() }).catch(() => {});
+    } catch (err) { /* 忽略写文件失败（浏览器无此接口 / 磁盘异常） */ }
+  }
 }
 
 function getCaught() {
   return new Set(state.caught || []);
 }
 
-// 未确认集合动态计算：全图鉴中所有尚未捕获的宝可梦。一开始等于全部 602 只，确认后自动移出。
+// ---- 全图鉴（副界面）数据同步 ----
+// 全图鉴完整生效列表 = 全图鉴源数据（602 只，剔除管理删除的）
+//   + 管理新增/修改（同编号覆盖、新编号追加）
+//   + 主界面生效数据覆盖（名称/地区/地点/编号与主界面修改同步一致；获得方式仅“进化”同步，避免普通获得方式干扰全图鉴卡片展示）。
+function resolveAllPokedex() {
+  const overrides = loadOverrides();
+  const removed = new Set(overrides.__removed || []);
+  const map = new Map(allSeed.filter((p) => !removed.has(p.id)).map((p) => [p.id, p]));
+  buildMainList().forEach((p) => {
+    const base = map.get(p.id);
+    const merged = { ...(base || { types: [] }), id: p.id, name: p.name, region: p.region, location: p.location };
+    if (p.obtain === '进化') merged.obtain = '进化';
+    map.set(p.id, merged);
+  });
+  return [...map.values()];
+}
+
+// 未确认集合动态计算：全图鉴（含管理新增/修改同步）中所有尚未捕获的宝可梦。一开始等于全部，确认后自动移出。
 function getUnconfirmed() {
   const caught = getCaught();
-  return new Set(allSeed.filter((pokemon) => !caught.has(pokemon.id)).map((pokemon) => pokemon.id));
+  return new Set(resolveAllPokedex().filter((pokemon) => !caught.has(pokemon.id)).map((pokemon) => pokemon.id));
 }
 
 // 根据全国图鉴编号加载图片。
@@ -51,9 +195,10 @@ function remoteImageUrl(pokemon) {
     : '';
 }
 
-// 在完整 602 条数据中查找编号对应的精灵。
+// 在完整全图鉴（含管理新增/修改同步）数据中查找编号对应的精灵。
 function byId(id) {
-  return allSeed.find((pokemon) => String(pokemon.id).replace(/^0+/, '') === String(id).replace(/^0+/, ''));
+  const key = String(id).replace(/^0+/, '');
+  return resolveAllPokedex().find((pokemon) => String(pokemon.id).replace(/^0+/, '') === key);
 }
 
 // 统一精灵编号格式为三位补零字符串（如 "084"），保证与 caught 列表、数据文件中的 id 一致。
@@ -63,7 +208,7 @@ function normId(id) {
 
 function filteredMainList() {
   const caught = getCaught();
-  return seed.filter((pokemon) => {
+  return list.filter((pokemon) => {
     const matchesFilter = activeFilter === 'all' || (activeFilter === 'caught' ? caught.has(pokemon.id) : !caught.has(pokemon.id));
     const text = `${pokemon.id} ${pokemon.name} ${pokemon.region || ''} ${pokemon.location || ''}`;
     return matchesFilter && (!query || text.includes(query));
@@ -120,13 +265,16 @@ function populateSecondarySelects() {
   }
 }
 
-// 副界面“全图鉴”：未确认列表一开始包含全部宝可梦（即尚未捕获的），确认后自动移出。已获得单独查看。
+// 副界面“全图鉴”：数据源为同步合并的全图鉴（含管理新增/修改/删除）。
+// 未确认列表一开始包含全部宝可梦（即尚未捕获的），确认后自动移出。已获得单独查看。
 function renderSecondary() {
   const caught = getCaught();
-  const all = allSeed;
+  const all = resolveAllPokedex();
   populateSecondarySelects();
-  const pending = [...getUnconfirmed()].map(byId).filter(Boolean);
+  const pending = all.filter((pokemon) => !caught.has(pokemon.id));
   const obtained = all.filter((pokemon) => caught.has(pokemon.id));
+  const tip = $('#secViewTip');
+  if (tip) tip.textContent = `全图鉴共 ${all.length} 只宝可梦，按图鉴编号从小到大排列，初始全部处于“未确认”列表，点击卡片标记已确认后会自动移入“已获得”。`;
 
   document.querySelectorAll('#secondaryView .filter').forEach((button) => button.classList.toggle('active', button.dataset.secfilter === secondaryFilter));
 
@@ -152,27 +300,10 @@ function renderSecondary() {
   $('#secondaryCaughtEmpty').classList.toggle('hidden', list.length > 0);
   $('#secondaryResultCount').textContent = `${list.length} 条`;
 
-  // 分组视图：按地区归类，生成锚点导航，便于浏览全图鉴。
-  const groups = {};
-  list.forEach((pokemon) => {
-    let key = pokemon.region && pokemon.region.trim() ? pokemon.region : (pokemon.obtain === '进化' ? '进化' : '未分类');
-    groups[key] = groups[key] || [];
-    groups[key].push(pokemon);
-  });
-  const keys = Object.keys(groups).sort((a, b) => (a === '进化' ? 1 : b === '进化' ? -1 : a.localeCompare(b, 'zh')));
-
-  const nav = $('#secRegionNav');
-  if (keys.length > 1) {
-    nav.classList.remove('hidden');
-    nav.innerHTML = keys.map((key) => `<button class="region-chip" data-region="${encodeURIComponent(key)}">${key}</button>`).join('');
-    nav.querySelectorAll('.region-chip').forEach((chip) => { chip.onclick = () => { const el = $('[data-region-id="' + chip.dataset.region + '"]'); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); }; });
-  } else nav.classList.add('hidden');
-
-  grid.innerHTML = keys.map((key) => `
-    <div class="region-group" data-region-id="${encodeURIComponent(key)}">
-      <div class="region-title"><h3>${key}</h3><span>${groups[key].length} 只</span></div>
-      <div class="dex-grid">${groups[key].map((pokemon) => cardHtml(pokemon, caught, 'obtained')).join('')}</div>
-    </div>`).join('');
+  // 全图鉴统一按图鉴编号从小到大排列。
+  $('#secRegionNav').classList.add('hidden');
+  list = [...list].sort((a, b) => a.id.localeCompare(b.id));
+  grid.innerHTML = list.map((pokemon) => cardHtml(pokemon, caught, 'obtained')).join('');
 
   // 副界面点击卡片打开详情弹窗；点击右上角圆圈直接标记/取消。
   document.querySelectorAll('#secondaryCaughtGrid .card').forEach((card) => {
@@ -217,7 +348,7 @@ function toggleCaught(id) {
 
 // 打开详情弹窗：展示精灵信息与进化链，提供标记/取消按钮。
 function openDetail(id) {
-  const pokemon = byId(id) || seed.find((p) => p.id === id);
+  const pokemon = byId(id) || list.find((p) => p.id === id);
   if (!pokemon) return;
   const caught = getCaught();
   const isCaught = caught.has(pokemon.id);
@@ -274,18 +405,19 @@ function renderEvolutionChain(pokemon) {
 
 function updateStats() {
   const caught = getCaught();
-  // 主界面进度条：基于 290 只。
-  const mainTotal = seed.length;
-  const mainCount = [...caught].filter((id) => seed.some((pokemon) => pokemon.id === id)).length;
+  // 主界面进度条：基于生效列表（原清单 + 管理新增/修改）。
+  const mainTotal = list.length;
+  const mainCount = [...caught].filter((id) => list.some((pokemon) => pokemon.id === id)).length;
   const mainPercent = mainTotal ? Math.round((mainCount / mainTotal) * 100) : 0;
   $('#caughtCount').textContent = mainCount;
   $('#totalCount').textContent = mainTotal;
   $('#progressPercent').textContent = `${mainPercent}%`;
   $('#progressBar').style.width = `${mainPercent}%`;
 
-  // 副界面进度条：基于完整 602 只全图鉴。
-  const secTotal = allSeed.length;
-  const secCount = [...caught].filter((id) => allSeed.some((pokemon) => pokemon.id === id)).length;
+  // 副界面进度条：基于同步合并后的完整全图鉴（含管理新增/修改）。
+  const secAll = resolveAllPokedex();
+  const secTotal = secAll.length;
+  const secCount = [...caught].filter((id) => secAll.some((pokemon) => pokemon.id === id)).length;
   const secPercent = secTotal ? Math.round((secCount / secTotal) * 100) : 0;
   $('#secCaughtCount').textContent = secCount;
   $('#secTotalCount').textContent = secTotal;
@@ -315,10 +447,111 @@ function switchView(view) {
   }
 }
 
+// ---- 管理模式：新增 / 修改主界面数据（密码校验，非管理员不可进入） ----
+function openAdminModal() {
+  $('#adminModal').classList.remove('hidden');
+  if (adminUnlocked) {
+    $('#adminLock').classList.add('hidden');
+    $('#adminPanel').classList.remove('hidden');
+    renderAdminList('');
+  } else {
+    $('#adminLock').classList.remove('hidden');
+    $('#adminPanel').classList.add('hidden');
+    $('#adminPassword').value = '';
+    $('#adminError').classList.add('hidden');
+    $('#adminPassword').focus();
+  }
+}
+
+function closeAdminModal() {
+  $('#adminModal').classList.add('hidden');
+}
+
+function tryAdminUnlock() {
+  if ($('#adminPassword').value === ADMIN_PASSWORD) {
+    adminUnlocked = true;
+    sessionStorage.setItem('pokemon-admin', '1');
+    $('#adminLock').classList.add('hidden');
+    $('#adminPanel').classList.remove('hidden');
+    renderAdminList('');
+  } else {
+    $('#adminError').classList.remove('hidden');
+  }
+}
+
+// 渲染可编辑条目列表（按当前生效排序；支持关键字过滤）。
+function renderAdminList(keyword) {
+  const kw = String(keyword || '').trim();
+  const items = list.filter((p) => !kw || `${p.id} ${p.name} ${p.region || ''} ${p.location || ''}`.includes(kw));
+  $('#adminList').innerHTML = items.length
+    ? items.map((p) => `<button class="admin-item" data-aid="${p.id}"><span>#${p.id}</span>${p.name}<em>${p.region || ''} · ${p.location || ''}</em></button>`).join('')
+    : '<div class="admin-empty">暂无匹配条目</div>';
+  $('#adminList').querySelectorAll('.admin-item').forEach((btn) => {
+    btn.onclick = () => fillAdminForm(btn.dataset.aid);
+  });
+}
+
+// 将选中条目填入表单（修改模式：编号可改，改动编号视为“原编号移除 + 新编号新增”）。
+function fillAdminForm(id) {
+  const item = list.find((p) => p.id === id);
+  if (!item) return;
+  $('#adminFormTitle').textContent = `修改 #${item.id} ${item.name}`;
+  $('#adminPrevId').value = item.id;
+  $('#adminNewId').value = item.id;
+  $('#adminNewId').disabled = false;
+  $('#adminName').value = item.name || '';
+  $('#adminRegion').value = item.region || '';
+  $('#adminLocation').value = item.location || '';
+  $('#adminObtain').value = item.obtain || '';
+}
+
+// 清空表单，切换为新增模式。
+function resetAdminForm() {
+  $('#adminFormTitle').textContent = '新增条目';
+  $('#adminPrevId').value = '';
+  $('#adminNewId').value = '';
+  $('#adminNewId').disabled = false;
+  $('#adminName').value = '';
+  $('#adminRegion').value = '';
+  $('#adminLocation').value = '';
+  $('#adminObtain').value = '';
+  $('#adminNewId').focus();
+}
+
+function saveAdminEntry() {
+  const prevId = $('#adminPrevId').value.trim();
+  const id = normId($('#adminNewId').value.trim());
+  const name = $('#adminName').value.trim();
+  if (!id || !name) { alert('请填写编号和名称'); return; }
+  applyOverride({ id, name, region: $('#adminRegion').value, location: $('#adminLocation').value, obtain: $('#adminObtain').value }, prevId);
+  render();
+  if (secondaryViewRendered) renderSecondary(); // 管理改动同步到全图鉴
+  renderAdminList($('#adminListSearch').value);
+  resetAdminForm();
+  // 修改后的信息永久保留到数据源文件。
+  persistToFile();
+}
+
+// 立即把当前生效数据写入数据源文件（与保存等价，供单独导出用）。
+function exportDataFile() {
+  persistToFile();
+}
+
+$('#adminBtn').onclick = openAdminModal;
+$('#adminClose').onclick = closeAdminModal;
+$('#adminBackdrop').onclick = closeAdminModal;
+$('#adminUnlockBtn').onclick = tryAdminUnlock;
+$('#adminPassword').addEventListener('keydown', (event) => { if (event.key === 'Enter') tryAdminUnlock(); });
+$('#adminListSearch').oninput = (event) => renderAdminList(event.target.value);
+$('#adminNewBtn').onclick = resetAdminForm;
+$('#adminSaveBtn').onclick = saveAdminEntry;
+$('#adminExportBtn').onclick = exportDataFile;
+$('#adminCancelBtn').onclick = closeAdminModal;
+
 $('#modalClose').onclick = closeModal;
 $('#modalBackdrop').onclick = closeModal;
 $('#resetBtn').onclick = resetAll;
-document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeModal(); });
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeModal(); closeAdminModal(); } });
 
 document.querySelectorAll('.side-link').forEach((link) => { link.onclick = () => switchView(link.dataset.view); });
 $('#searchInput').oninput = (event) => { query = event.target.value.trim(); render(); };
@@ -327,4 +560,22 @@ document.querySelectorAll('#mainView .filter').forEach((button) => { button.oncl
 document.querySelectorAll('#secondaryView .filter').forEach((button) => { button.onclick = () => { document.querySelector('#secondaryView .filter.active').classList.remove('active'); button.classList.add('active'); secondaryFilter = button.dataset.secfilter; renderSecondary(); }; });
 $('#secTypeSelect').onchange = (event) => { secTypeFilter = event.target.value; renderSecondary(); };
 $('#secRegionSelect').onchange = (event) => { secRegionFilter = event.target.value; renderSecondary(); };
-render();
+
+// 启动引导：桌面端（Electron）优先从 userData/pokemon-data.json 恢复进度与管理数据，
+// 然后按已恢复的状态构建生效列表并渲染；浏览器/PWA 直接使用 localStorage。
+async function bootstrap() {
+  if (window.dexAPI) {
+    try {
+      const fileData = await window.dexAPI.readData();
+      if (fileData && typeof fileData === 'object') {
+        if (Array.isArray(fileData.caught)) state.caught = fileData.caught.slice();
+        if (fileData.overrides && typeof fileData.overrides === 'object') {
+          localStorage.setItem(OVERRIDE_KEY, JSON.stringify(fileData.overrides));
+        }
+      }
+    } catch (err) { /* 文件读取失败时回退到 localStorage */ }
+  }
+  list = buildMainList();
+  render();
+}
+bootstrap();

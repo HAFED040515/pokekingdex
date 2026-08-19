@@ -1,5 +1,5 @@
 // 网络优先策略：在线时始终获取最新资源并写入缓存，离线时回退到缓存。
-const CACHE_NAME = 'pokemon-dex-v4';
+const CACHE_NAME = 'pokemon-dex-v5';
 const ASSETS = ['./', './index.html', './styles.css', './app.js', './pokemon-data.js', './all-pokemon-data.js', './evolution-data.js', './manifest.json'];
 
 self.addEventListener('install', (event) => {
