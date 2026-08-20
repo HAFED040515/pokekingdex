@@ -11,7 +11,7 @@
 </head>
 <body>
   <div class="bg-decor" aria-hidden="true"><img src="images/025.png" class="bg-mon bg-1" alt="" /><img src="images/001.png" class="bg-mon bg-2" alt="" /><img src="images/004.png" class="bg-mon bg-3" alt="" /><img src="images/007.png" class="bg-mon bg-4" alt="" /><img src="images/133.png" class="bg-mon bg-5" alt="" /><img src="images/094.png" class="bg-mon bg-6" alt="" /></div>
-  <aside class="sidebar"><div class="side-brand"><img class="side-brand-img" src="images/icon.png" alt="天王图鉴" /><span>天王图鉴</span></div><nav><button class="side-link active" data-view="main">▦ <span>赤红</span></button><button class="side-link" data-view="king">♛ <span>天王对策</span></button><button class="side-link" data-view="kb">📚 <span>知识库</span></button></nav></aside>
+  <aside class="sidebar"><div class="side-brand"><img class="side-brand-img" src="images/icon.png" alt="天王图鉴" /><span>天王图鉴</span></div><nav><button class="side-link active" data-view="main">▦ <span>赤红</span></button><button class="side-link" data-view="king">♛ <span>天王对策</span></button><button class="side-link" data-view="kb">📚 <span>知识库</span></button><button class="side-link" data-view="tools">🧰 <span>工具</span><i class="side-arr">▸</i></button><div class="side-submenu hidden" id="toolsSubmenu"><button class="side-sub" data-tooltab="tm"><i class="side-sub-dot"></i><span>TM-技能机</span></button><button class="side-sub" data-tooltab="keyitem"><i class="side-sub-dot"></i><span>重要道具</span></button></div></nav></aside>
   <main class="app-shell">
     <header class="topbar">
       <div class="brand"><span class="brand-ball"><img src="images/icon.png" alt="宝可梦天王图鉴" /></span><div><p class="eyebrow">MY POKÉDEX · KING</p><h1>宝可梦天王图鉴</h1></div></div>
@@ -101,6 +101,19 @@
         </div>
       </div>
     </section>
+    <section class="content hidden" id="toolsView">
+      <div class="section-heading">
+        <div><p class="eyebrow">攻略工具</p><h3 id="toolsViewTitle">PokeMMO 攻略数据</h3></div>
+        <span class="kb-stats" id="toolsStats"></span>
+      </div>
+      <div class="tool-switch" role="tablist">
+        <button class="tool-switch-btn active" data-tooltab="tm">TM-技能机</button>
+        <button class="tool-switch-btn" data-tooltab="keyitem">重要道具</button>
+      </div>
+      <div class="tool-panel" id="toolTmPanel"></div>
+      <div class="tool-panel hidden" id="toolKeyPanel"></div>
+      <div class="tool-source" id="toolsSource"></div>
+    </section>
   </main>
   <div class="modal hidden" id="detailModal">
     <div class="modal-backdrop" id="modalBackdrop"></div>
@@ -149,6 +162,7 @@
   <script src="all-pokemon-data.js"></script>
   <script src="evolution-data.js"></script>
   <script src="king-data.js"></script>
+  <script src="tools-data.js"></script>
   <script src="app.js"></script>
   <script>
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

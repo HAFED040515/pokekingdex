@@ -30,6 +30,7 @@
       "all-pokemon-data.js",
       "evolution-data.js",
       "king-data.js",
+      "tools-data.js",
       "king-npcs.json",
       "king-img-map.json",
       "kb.js",

@@ -3,9 +3,13 @@ const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const crypto = require('crypto');
-const kb = require('./kb.js'); // 宝可梦知识库检索模块(52poke-kb 移植)
 
 const APP_NAME = '宝可梦天王图鉴';
+
+// 禁用硬件加速：避免 GPU 进程读写 NVIDIA DXCache / 系统色彩配置被终端沙箱拦截导致崩溃，改用软件渲染更稳定
+app.disableHardwareAcceleration();
+// 开发模式固定开启远程调试端口（独立于命令行传参，便于本地验证界面）
+if (!app.isPackaged) app.commandLine.appendSwitch('remote-debugging-port', '9333');
 
 // ---- 用户数据目录 ----
 // 开发模式：项目内 .userdata。
@@ -29,6 +33,20 @@ if (app.isPackaged) {
   userCfg = { dir: path.join(__dirname, '.userdata'), portable: false };
 }
 app.setPath('userData', userCfg.dir);
+
+// 可选 DeepSeek 密钥：环境变量优先；其次读取用户数据目录下 kb-config.json（该目录不入库，密钥不泄露）。
+// 文件格式: { "deepseek_api_key": "sk-xxxx" }，由用户自行放置/修改。
+if (!process.env.DEEPSEEK_API_KEY) {
+  try {
+    const cfgFile = path.join(userCfg.dir, 'kb-config.json');
+    if (fs.existsSync(cfgFile)) {
+      const cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8'));
+      if (cfg && cfg.deepseek_api_key) process.env.DEEPSEEK_API_KEY = String(cfg.deepseek_api_key);
+    }
+  } catch (err) { /* 配置缺失/损坏都不影响启动 */ }
+}
+
+const kb = require('./kb.js'); // 宝可梦知识库检索模块(52poke-kb 移植)
 
 // 便携模式首次启动：若新数据目录为空而旧 AppData 目录有历史数据，自动迁移，避免用户数据“丢失”。
 if (userCfg.portable) {
@@ -255,6 +273,12 @@ function request(method, url, { json, cookie, timeout = 20000, retries = 4 } = {
         res.setEncoding('utf8');
         res.on('data', (c) => { data += c; });
         res.on('end', () => resolve({ status: res.statusCode, body: data, headers: res.headers }));
+        // 响应流中途断开/被销毁时同样走重试，避免 unhandled 'error' 导致主进程崩溃或 promise 永久 pending
+        res.on('error', (err) => {
+          res.destroy();
+          if (left > 0) { setTimeout(() => attempt(left - 1), 1200 + (retries - left) * 500); }
+          else reject(err);
+        });
       });
       req.setTimeout(timeout, () => req.destroy(new Error('请求超时')));
       req.on('error', (err) => {
@@ -502,11 +526,22 @@ ipcMain.handle('king:cancel', () => {
 });
 
 // ---- 知识库 IPC（52poke-kb 移植）----
-ipcMain.handle('kb:qa', async (event, q) => kb.qa(String(q || '').trim()));
+ipcMain.handle('kb:qa', async (event, q) => {
+  const qs = String(q || '').trim();
+  const t0 = Date.now();
+  try {
+    const r = await kb.qa(qs);
+    console.log('[KBQA] ' + qs.slice(0, 20) + ' OK ' + ((Date.now() - t0) / 1000).toFixed(1) + 's src=' + (r.sources || []).length);
+    return r;
+  } catch (e) {
+    console.log('[KBQA] ' + qs.slice(0, 20) + ' ERR ' + String(e).slice(0, 100));
+    throw e;
+  }
+});
 ipcMain.handle('kb:search', (event, q, topK) => kb.search(String(q || '').trim(), topK || 8));
 ipcMain.handle('kb:ext-search', (event, q, limit) => kb.extSearch(String(q || '').trim(), limit || 5));
 ipcMain.handle('kb:stats', () => kb.stats());
-ipcMain.handle('kb:graph', () => kb.getGraph());
+ipcMain.handle('kb:graph', () => kb.loadGraphAsync());
 ipcMain.handle('kb:doc', (event, uid) => kb.docPage(String(uid || '')));
 ipcMain.handle('kb:typeview', (event, name) => kb.typeView(String(name || '')));
 ipcMain.handle('kb:open-external', (event, url) => {
@@ -527,7 +562,8 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      backgroundThrottling: false
     }
   });
 
@@ -536,6 +572,8 @@ function createWindow() {
 
 app.whenReady().then(() => {
   createWindow();
+  // 后台预热图谱数据（约 49MB，异步加载不阻塞窗口创建；首次问答/图谱请求时可立即取用）
+  kb.loadGraphAsync().catch(() => { /* 加载失败时问答降级为无图谱模式 */ });
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

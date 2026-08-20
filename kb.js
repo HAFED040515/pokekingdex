@@ -9,11 +9,12 @@ const https = require('https');
 const crypto = require('crypto');
 
 // ---------- 配置 ----------
+// 注意：DeepSeek 密钥只从环境变量(或主进程注入的用户配置)读取，绝不硬编码/入库。
 const CFG = {
   ext_api: 'https://wiki.52poke.com/api.php',
   deepseek: {
     base: 'https://api.deepseek.com',
-    api_key: process.env.DEEPSEEK_API_KEY || 'sk-46b0b449614244e7b4890874cb4b40f2',
+    api_key: process.env.DEEPSEEK_API_KEY || '',
     model: 'deepseek-chat'
   }
 };
@@ -29,6 +30,13 @@ function file(p) { return path.join(ROOT, 'kb', p); }
 
 function loadJson(p) {
   try { return JSON.parse(fs.readFileSync(file(p), 'utf8')); } catch (e) { return null; }
+}
+
+let _ctype = null;
+function getTypechart() {
+  if (_ctype) return _ctype;
+  _ctype = loadJson('typechart.json');
+  return _ctype;
 }
 
 function getKb() {
@@ -48,7 +56,22 @@ function getKb() {
   _kb = { ...data, trie };
   return _kb;
 }
-function getGraph() { if (!_graph) _graph = loadJson('graph.json'); return _graph; }
+// 图谱数据约 49MB：改为“异步加载 + 缓存”避免阻塞主进程。
+// getGraph() 仅同步读缓存（未就绪返回 null，不触发加载）。
+// loadGraphAsync() 首次调用后台加载并返回 Promise，重复调用直接返回缓存。
+let _graphLoading = null;
+function getGraph() { return _graph || null; }
+function loadGraphAsync() {
+  if (_graph) return Promise.resolve(_graph);
+  if (_graphLoading) return _graphLoading;
+  _graphLoading = new Promise((resolve) => {
+    setImmediate(() => {
+      try { _graph = loadJson('graph.json'); }
+      finally { _graphLoading = null; resolve(_graph || null); }
+    });
+  });
+  return _graphLoading;
+}
 function getAliases() { if (!_aliases) { const d = loadJson('aliases.json'); _aliases = d && d.aliases ? d.aliases : (d || {}); } return _aliases; }
 function getImgMap() { if (!_imgMap) _imgMap = loadJson('img_map.json') || {}; return _imgMap; }
 
@@ -187,6 +210,10 @@ const SEARCH_WEAK = ['哪里', '哪儿', '在哪', '从哪', '怎么', '为什�
 const ENUM_WORDS = ['有哪些', '哪些', '有哪', '所有', '全部', '列出', '一览', '总共', '几个', '多少个', '分别有', '有那些', '有几'];
 const NDEX_RX = /(?:图鉴|全国图鉴|编号|#|n\.?o\.?)?\s*0*(\d{1,4})\s*(?:号|只|号吗)?$/i;
 const NDEX_NOISE = ['威力', '命中', '种族值', '速度', '攻击', '防御', '特攻', '特防', '体重', '身高', '坐标', '第', '集', '话', '级', '卷', '页', '代'];
+// 对比类问题：需要同时命中多个目标，扩大检索范围
+const COMPARE_RX = /(相比|对比|谁更|哪个更|比起|比不上|超过|不如|胜过|更高|更快|更强|谁(的)?(速度|攻击|防御|特攻|特防|种族值)|高低|快慢|差距)/;
+// 属性相克类问题：需要注入相克表辅助作答
+const WEAK_RX = /(弱点|克制|克制关系|相克|效果绝佳|抵抗|免疫|什么属性|怎么打|打不过|被[^，。]{1,4}克)/;
 
 function cleanQuestion(q) {
   q = q.trim();
@@ -214,17 +241,25 @@ function normalizeEntity(q, kb) {
   if (q.length <= 60) {
     const presents = [...titles].filter((t) => t.length >= 3 && q.includes(t));
     const keys = Object.keys(aliases).sort((a, b) => b.length - a.length);
+    // 基于「原问题」的命中位置做替换：一次遍历记录不重叠的别名命中，
+    // 避免「大力」在变成「大力士（特性）」后再命中自身前缀被二次替换成「豪力」。
+    const occ = []; // {start, end, a, canon}
     for (const a of keys) {
       if (a.length < 2) continue;
-      if (q.includes(a) && q.split(a).length - 1 === 1) {
-        const canon = aliases[a];
-        if (titles.has(canon)) {
-          if (presents.some((t) => a !== canon && t.includes(a))) continue;
-          q = q.split(a).join(canon);
-          hits.push([a, canon]);
-          if (hits.length >= 3) break;
-        }
-      }
+      if (occ.length >= 3) break;
+      if (q.split(a).length - 1 !== 1) continue;
+      const canon = aliases[a];
+      if (!titles.has(canon)) continue;
+      if (presents.some((t) => a !== canon && t.includes(a))) continue;
+      const i = q.indexOf(a);
+      const overlap = occ.some((o) => !(o.end <= i || o.start >= i + a.length));
+      if (overlap) continue;
+      occ.push({ start: i, end: i + a.length, a, canon });
+    }
+    // 从后往前替换，避免位移破坏后续位置
+    for (const o of occ.sort((x, y) => y.start - x.start)) {
+      q = q.slice(0, o.start) + o.canon + q.slice(o.end);
+      hits.push([o.a, o.canon]);
     }
   }
   return [q, hits];
@@ -257,6 +292,9 @@ function localRelevant(nq, hits) {
     const hay = ((h.title || '') + (h.snippet || '')).toLowerCase();
     if ([...toks].some((t) => t && hay.includes(t))) return true;
   }
+  // 名称子串兜底: 问题含某个命中文档的去括号核心名(如「仆斩」不在词典时仍视为本地相关)
+  const cores = hits.slice(0, 3).map((h) => (h.title || '').split(/[（(]/)[0]).filter((t) => t && t.length >= 2);
+  if (cores.some((t) => nq.includes(t))) return true;
   return false;
 }
 
@@ -287,11 +325,21 @@ function requestUrl(urlStr, timeout = 8000) {
   });
 }
 
+// 在线百科兜底
+// 从问题中提取核心检索词：去掉疑问、动作虚词，避免整句搜索导致无关结果
+const EXT_WEAK = ['在哪里', '在哪儿', '在哪', '哪里', '哪儿', '怎么', '如何', '为什么', '什么地方', '哪些', '哪个', '为何', '捕捉', '捕获', '获取', '遇到', '出现', '请问', '多少', '什么', '吗', '呢', '啊', '吧'];
+function extQuery(q) {
+  let s = q.replace(/[？?。.!！，,、；; ]/g, '');
+  for (const w of EXT_WEAK) s = s.split(w).join('');
+  s = s.replace(/[的了吗呢吧。 ]+$/g, '');
+  return s.trim() || q.replace(/[？?。.!！，,、；; ]/g, '').trim();
+}
 async function extSearch(q, limit = 5) {
   try {
+    const sq = extQuery(q);
     const params = new URLSearchParams({
       action: 'query', list: 'search', format: 'json', utf8: '1',
-      srsearch: q, srlimit: String(limit), srprop: 'snippet|titlesnippet', srnamespace: '0'
+      srsearch: sq, srlimit: String(Math.max(limit * 2, 10)), srprop: 'snippet|titlesnippet', srnamespace: '0'
     });
     const raw = await requestUrl(CFG.ext_api + '?' + params.toString());
     if (!raw) return [];
@@ -299,14 +347,17 @@ async function extSearch(q, limit = 5) {
     const out = [];
     for (const it of (data.query && data.query.search) || []) {
       const title = it.title || '';
-      const snip = (it.snippet || it.titlesnippet || '').replace(/<[^>]+>/g, '').replace(/&#160;/g, ' ').trim();
+      const snip = (it.snippet || it.titlesnippet || '').replace(/<[^>]+>/g, '').replace(/&#160;/g, ' ').replace(/&quot;/g, '"').trim();
+      // 标题直接命中核心词的优先；命中正文片段的次之
+      const score = title.includes(sq) ? 3 : (snip.includes(sq) ? 2 : 1);
       out.push({
         external: true, title,
         url: 'https://wiki.52poke.com/wiki/' + encodeURIComponent(title),
-        snippet: snip.slice(0, 180), sec: '', cat: 'external', score: 0
+        snippet: snip.slice(0, 180), sec: '', cat: 'external', score
       });
     }
-    return out;
+    out.sort((a, b) => b.score - a.score);
+    return out.slice(0, limit);
   } catch (e) { return []; }
 }
 
@@ -401,7 +452,7 @@ async function askDeepSeek(q, context) {
         res.on('data', (c) => { data += c; });
         res.on('end', () => resolve(data));
       });
-      req.setTimeout(120000, () => req.destroy(new Error('timeout')));
+      req.setTimeout(30000, () => req.destroy(new Error('timeout')));
       req.on('error', reject);
       req.write(JSON.stringify(payload));
       req.end();
@@ -511,10 +562,43 @@ function typeView(name) {
   return { name, rows };
 }
 
+// ---------- 招式/特性效果段落补充 ----------
+// 命中 move/ability 文档时，把其「招式说明/特性说明/附加效果」等效果段落注入上下文。
+// 原因: 效果类小节正文一般不含招式名/特性名(如「剑舞」的说明正文只描述效果)，BM25 检索命中
+// 的通常是「名字/拥有者/细节」段落，导致模型"列了拥有者却说不出效果"。
+// 此处按文档批量取效果段落，QA 时统一并入上下文，覆盖全部 move/ability 条目。
+const EFFECT_SEC = {
+  move: ['招式说明', '招式附加效果', '招式效果', '说明', '对战效果'],
+  ability: ['特性说明', '特性效果', '对战中', '對戰中', '对战外', '对战效果']
+};
+const EFFECT_BODY_CAP = 800;      // 单个文档效果段并入上下文的最大字符数
+let _effByDoc = null;             // doc uid -> [效果段落 body,...] (懒加载一次)
+function effectByDoc() {
+  if (_effByDoc) return _effByDoc;
+  const kb = getKb();
+  _effByDoc = new Map();
+  if (!kb) return _effByDoc;
+  for (const c of kb.chunks) {
+    const doc = kb.docs[c.doc];
+    if (!doc) continue;
+    const secs = EFFECT_SEC[doc.cat];
+    if (!secs || !secs.includes(c.sec)) continue;
+    // 去掉小节标题行(第一行即 "## 招式说明" 等)，只保留正文
+    let body = String(c.body).replace(/^[^\n]*\n/, '').trim();
+    if (!body) continue;
+    let arr = _effByDoc.get(c.doc);
+    if (!arr) { arr = []; _effByDoc.set(c.doc, arr); }
+    arr.push(body);
+  }
+  return _effByDoc;
+}
+
 // ---------- 问答主流程 ----------
 async function qa(q) {
   const kb = getKb();
   if (!kb) return { answer: '知识库索引缺失，请检查 kb/kb-index.json', sources: [] };
+  // 首次问答前确保图谱已加载（后台预热未完成时在此等待，避免同步阻塞主进程）
+  await loadGraphAsync();
   const steps = [];
   const nq = cleanQuestion(q);
   let ndex = ndexPick(nq, kb);
@@ -527,11 +611,13 @@ async function qa(q) {
     normQ = uid.split('::')[1];
     norm.push([q, normQ]);
   }
-  const topK = isEnum(normQ) ? 28 : 6;
-  const sq = stripSearchWeak(normQ) || normQ;
+  const topK = (isEnum(normQ) || COMPARE_RX.test(normQ)) ? 28 : 6;
+  // 别名规范化为「名称（招式/特性…）」后，括号后缀会破坏词典最大匹配分词（如「剑舞（招式）」→ 无法切出「剑舞」），
+  // 检索前剥离括号内容，仅用名称本身命中倒排；展示层仍用带分类后缀的 normQ
+  const sq = (stripSearchWeak(normQ) || normQ).replace(/[（(][^（）()]{0,12}[）)]/g, '');
   let hits = search(sq, top_k = topK);
-  // 兼容: 无命中时用规范名再试
-  if (!hits.length && normQ !== sq) hits = search(normQ, top_k = topK);
+  // 兼容: 无命中时用规范名再试（同样剥离括号）
+  if (!hits.length && normQ !== sq) hits = search(normQ.replace(/[（(][^（）()]{0,12}[）)]/g, ''), top_k = topK);
   const localOk = localRelevant(normQ, hits);
   let extHits = [];
   if (!localOk) {
@@ -560,12 +646,57 @@ async function qa(q) {
     }
     if (m.move_attr) {
       const ma = m.move_attr;
-      extra.push('属性:' + ma['属性'] + ' 分类:' + ma['分类'] + ' 威力:' + ma['威力'] + ' 命中:' + ma['命中'] + ' PP:' + ma['pp']);
+      // 缺失字段输出空串，避免出现字符串 "undefined"
+      const mv = (k) => (ma[k] !== undefined && ma[k] !== null ? ma[k] : '');
+      extra.push('属性:' + mv('属性') + ' 分类:' + mv('分类') + ' 威力:' + mv('威力') + ' 命中:' + mv('命中') + ' PP:' + mv('pp'));
     }
     const head = '[' + (i + 1) + '] ' + h.title + (extra.length ? '(' + extra.join('/') + ')' : '');
     ctxParts.push(head + '\n' + h.snippet + '\n');
   });
-  const context = ctxParts.join('') || '(无命中)';
+  // 招式/特性效果段落补充：把命中 move/ability 文档的效果说明段落并入上下文（批量，最多补充 2 个不同文档）。
+  // 检索会命中「具有该特性的宝可梦/名字/细节」等段落而不含效果描述，此处按文档补齐效果段落。
+  // 优先选「题目中点名了核心名」的文档(如「静电的特性」应优先注入静电而非破格)，再按命中分数补足；窗口遍历全部 hits。
+  const effMap = effectByDoc();
+  if (effMap.size) {
+    const injectCands = [];
+    for (const h of hits) {
+      const parts = h.doc ? effMap.get(h.doc) : null;
+      if (!parts || !parts.length) continue;
+      injectCands.push({ doc: h.doc, title: h.title, parts });
+    }
+    const nameHits = (t) => (t || '').split(/[（(]/)[0];
+    const named = injectCands.filter((c) => nq.includes(nameHits(c.title)));
+    const rest = injectCands.filter((c) => !named.includes(c));
+    const order = [...named, ...rest];
+    const injected = new Set();
+    for (const c of order) {
+      if (injected.has(c.doc)) continue;
+      injected.add(c.doc);
+      if (injected.size >= 2) break;
+      const d1 = kb.docs[c.doc] || {};
+      const merged = c.parts.join('\n').slice(0, EFFECT_BODY_CAP);
+      ctxParts.push('[' + (ctxParts.length + 1) + '] ' + (d1.title || c.title) + '·效果描述\n' + merged + '\n');
+    }
+  }
+  let context = ctxParts.join('') || '(无命中)';
+  // 属性相克类问题：把相克规则表附加进上下文，供模型据此推断弱点/克制（知识库本身无属性页面）
+  if (WEAK_RX.test(q)) {
+    const tc = getTypechart();
+    if (tc && tc['克制']) {
+      const lines = ['\n【属性相克规则】(攻击属性→受击属性：克制=2倍伤害；被克制=0.5倍伤害；无效=0伤害)'];
+      for (const atk of Object.keys(tc['克制'])) {
+        const k = tc['克制'][atk] || [];
+        const b = tc['被克制'][atk] || [];
+        const z = tc['无效'][atk] || [];
+        const seg = [];
+        if (k.length) seg.push('克制:' + k.join('/'));
+        if (b.length) seg.push('被克制:' + b.join('/'));
+        if (z.length) seg.push('无效:' + z.join('/'));
+        if (seg.length) lines.push(atk + '→' + seg.join('；'));
+      }
+      context += lines.join('\n');
+    }
+  }
   let answer = null;
   if (hits.length && localOk) answer = await askDeepSeek(q, context);
   const EXT_HUNT = 'https://wiki.52poke.com/index.php?search=';
@@ -621,7 +752,7 @@ function suggest(q, kb) {
   return [...cands.keys()].sort((a, b) => b.length - a.length).slice(0, 4);
 }
 
-module.exports = { qa, search, extSearch, docPage, typeView, getGraph, stats };
+module.exports = { qa, search, extSearch, docPage, typeView, getGraph, loadGraphAsync, stats };
 
 function stats() {
   const kb = getKb();

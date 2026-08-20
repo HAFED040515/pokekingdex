@@ -125,8 +125,10 @@ async function persistToFile() {
 }
 
 const SAVE_KEY = 'pokemon-state';
-const savedState = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-const oldCaught = JSON.parse(localStorage.getItem('pokemon-caught') || '[]');
+// 顶层存储解析必须兜底：localStorage 内容损坏/部分浏览器禁用时，若直接 JSON.parse 抛错会导致整个应用白屏。
+function safeParseJson(s, fallback) { try { return JSON.parse(s); } catch (err) { return fallback; } }
+const savedState = safeParseJson(localStorage.getItem(SAVE_KEY) || 'null', null);
+const oldCaught = safeParseJson(localStorage.getItem('pokemon-caught') || '[]', []);
 
 // 全局收集状态：已获得列表。
 let state = savedState || { caught: oldCaught };
@@ -448,11 +450,28 @@ function switchDexTab(tab) {
   }
 }
 
+// 「工具」子菜单展开/收起（并同步左侧箭头状态）
+function toolsSubOpen() {
+  const sub = $('#toolsSubmenu');
+  if (sub) sub.classList.remove('hidden');
+  const tl = document.querySelector('.side-link[data-view="tools"]');
+  if (tl) tl.classList.add('open');
+}
+function toolsSubClose() {
+  const sub = $('#toolsSubmenu');
+  if (sub) sub.classList.add('hidden');
+  const tl = document.querySelector('.side-link[data-view="tools"]');
+  if (tl) tl.classList.remove('open');
+}
+
 function switchView(view) {
   document.querySelectorAll('.side-link').forEach((link) => link.classList.toggle('active', link.dataset.view === view));
   $('#mainView').classList.toggle('hidden', view !== 'main');
   $('#kingView').classList.toggle('hidden', view !== 'king');
   $('#kbView').classList.toggle('hidden', view !== 'kb');
+  $('#toolsView').classList.toggle('hidden', view !== 'tools');
+  // 「工具」下方子选项列表：进入工具时展开，切到其它视图时收起
+  if (view === 'tools') toolsSubOpen(); else toolsSubClose();
   if (view === 'king' && !kingRendered) {
     kingRendered = true;
     renderKing();
@@ -460,6 +479,10 @@ function switchView(view) {
   if (view === 'kb' && !kbRendered) {
     kbRendered = true;
     initKb();
+  }
+  if (view === 'tools' && !toolsRendered) {
+    toolsRendered = true;
+    renderTools();
   }
 }
 
@@ -568,7 +591,18 @@ $('#modalBackdrop').onclick = closeModal;
 $('#resetBtn').onclick = resetAll;
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { closeModal(); closeAdminModal(); } });
 
-document.querySelectorAll('.side-link').forEach((link) => { link.onclick = () => switchView(link.dataset.view); });
+document.querySelectorAll('.side-link').forEach((link) => {
+  link.onclick = () => {
+    if (link.dataset.view === 'tools') {
+      // 已在工具视图再点一次 → 收起子选项；否则进入工具视图并展开
+      const alreadyOpen = !document.getElementById('toolsSubmenu').classList.contains('hidden');
+      switchView('tools');
+      if (alreadyOpen) toolsSubClose();
+    } else {
+      switchView(link.dataset.view);
+    }
+  };
+});
 document.querySelectorAll('#mainView .dex-tab').forEach((button) => { button.onclick = () => switchDexTab(button.dataset.dextab); });
 $('#searchInput').oninput = (event) => { query = event.target.value.trim(); render(); };
 $('#secSearchInput').oninput = (event) => { secQuery = event.target.value.trim(); renderSecondary(); };
@@ -1101,6 +1135,74 @@ function switchKbTab(tab) {
   if (tab === 'graph') requestAnimationFrame(() => { if (!kg) kgSetup(); else { if (!kgTouched) kgFitAll(); kbRedraw(); } });
 }
 
+// ---- 攻略工具：TM-技能机 / 重要道具（数据见 tools-data.js，按地区分类、按世代排序）----
+let toolsRendered = false;
+
+function switchToolTab(tab) {
+  document.querySelectorAll('#toolsSubmenu .side-sub').forEach((b) => b.classList.toggle('active', b.dataset.tooltab === tab));
+  document.querySelectorAll('.tool-switch-btn').forEach((b) => b.classList.toggle('active', b.dataset.tooltab === tab));
+  $('#toolTmPanel').classList.toggle('hidden', tab !== 'tm');
+  $('#toolKeyPanel').classList.toggle('hidden', tab !== 'keyitem');
+  // 同步页面标题，点击展示时才更新（两个面板不会同时展示）
+  const title = $('#toolsViewTitle');
+  if (title) title.textContent = tab === 'keyitem' ? '重要道具收集及使用' : 'TM-技能机获取清单';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+// 地区折叠行头（点击后下方展开该地区条目）；panel 用于区分 tm / keyitem 两个面板
+function toolRegionHead(grp, idx, isTM) {
+  const count = grp.items ? grp.items.length : 0;
+  return '<button class="tool-region-head" data-region="' + idx + '" data-panel="' + (isTM ? 'tm' : 'keyitem') + '" aria-expanded="false"><span class="tool-region-name">' + esc(grp.region) + '</span><span class="tool-gen">第 ' + grp.gen + ' 世代</span><span class="tool-count">' + count + ' 项</span><span class="tool-arrow">▸</span></button>';
+}
+
+// 地区条目正文（默认折叠隐藏；keyitem 含二级分类 cat 子标题）
+function toolRegionBody(grp, isTM) {
+  let html = '<div class="tool-region-body hidden">';
+  let catNow = null;
+  (grp.items || []).forEach((it) => {
+    if (!isTM && it.cat && it.cat !== catNow) { catNow = it.cat; html += '<div class="tool-cat">' + esc(it.cat) + '</div>'; }
+    html += '<div class="tool-item"><b>' + esc(it.name) + '</b><p>' + esc(it.how) + '</p></div>';
+  });
+  return html + '</div>';
+}
+
+function toolRegionCard(grp, idx, isTM) {
+  return '<div class="tool-region" data-region="' + idx + '" data-panel="' + (isTM ? 'tm' : 'keyitem') + '">' + toolRegionHead(grp, idx, isTM) + toolRegionBody(grp, isTM) + '</div>';
+}
+
+// 点击地区行头：在下方展开 / 收起该地区条目（同一面板内可展开多个）
+function toggleToolRegion(panel, idx, head) {
+  const host = $(panel === 'keyitem' ? '#toolKeyPanel' : '#toolTmPanel');
+  const region = host && host.querySelector('.tool-region[data-region="' + idx + '"]');
+  if (!region) return;
+  const body = region.querySelector('.tool-region-body');
+  const open = !body.classList.contains('hidden');
+  body.classList.toggle('hidden', open);
+  head.classList.toggle('open', !open);
+  head.setAttribute('aria-expanded', String(!open));
+}
+
+function renderTools() {
+  const D = window.TOOLS_DATA || {};
+  const tm = (D.tm || []).slice().sort((a, b) => (a.gen || 0) - (b.gen || 0));
+  const ki = (D.keyitem || []).slice().sort((a, b) => (a.gen || 0) - (b.gen || 0));
+  const tmCount = tm.reduce((n, g) => n + (g.items ? g.items.length : 0), 0);
+  const kiCount = ki.reduce((n, g) => n + (g.items ? g.items.length : 0), 0);
+  $('#toolsStats').innerHTML = '<b>' + tmCount + '</b> 个技能机 · <b>' + kiCount + '</b> 个重要道具 · <b>' + (D.sources || []).length + '</b> 个来源';
+  // 每个地区默认折叠，点击行头后下方展开
+  $('#toolTmPanel').innerHTML = '<div class="tool-stack">' + tm.map((g, i) => toolRegionCard(g, i, true)).join('') + '</div>';
+  $('#toolKeyPanel').innerHTML = '<div class="tool-stack">' + ki.map((g, i) => toolRegionCard(g, i, false)).join('') + '</div>';
+  $('#toolsSource').innerHTML = '<span class="tool-source-label">数据来源</span>' + (D.sources || []).map((s) => '<a href="' + s.url + '" target="_blank" rel="noopener">' + esc(s.name) + '</a>').join('<span class="tool-sep">·</span>') + '<span class="tool-updated">更新于 ' + esc(D.updated || '') + '</span>';
+  // 事件委托：点击任一地区行头 → 展开/收起
+  $('#toolsView').addEventListener('click', (e) => {
+    const head = e.target.closest('.tool-region-head');
+    if (!head) return;
+    e.preventDefault();
+    toggleToolRegion(head.dataset.panel, head.dataset.region, head);
+  });
+  switchToolTab('tm');
+}
+
 // ---- 问答（原版聊天流：气泡 + 打字机 + [n] 引用 + 来源折叠 + 内嵌子图）----
 const KB_SG_COLOR = { pokemon: '#ffd166', move: '#6fb2ff', ability: '#24b47e', item: '#c792ea', place: '#f78fb3', type: '#e56b6f', theme: '#9ad0ec' };
 const KB_SG_REL = { 属性: '#ff9f43', 特性: '#24b47e', 进化: '#ffd166', 相关: '#6fb2ff', 树果属性: '#c792ea' };
@@ -1257,10 +1359,13 @@ function kbRunSubgraph(canvas, g) {
   };
   render();
   // 交互: 拖拽平移 / 滚轮缩放 / 点击节点打开（本地文档走 openKbDoc，外链走系统浏览器）
-  let drag = null;
-  canvas.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.classList.add('dragging'); };
+  // 注意：pointerup 在 click 之前触发，拖拽结束后 drag 已置空，故单独用 dMoved 标记“发生过拖动”，
+  // 避免拖动松手落点在节点上时被误判为点击而打开节点。
+  let drag = null, dMoved = 0;
+  canvas.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY }; dMoved = 0; canvas.classList.add('dragging'); };
   canvas.onpointermove = (e) => {
     if (!drag) return;
+    if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) dMoved = 1;
     t.x += e.clientX - drag.x; t.y += e.clientY - drag.y;
     drag = { x: e.clientX, y: e.clientY }; render();
   };
@@ -1277,7 +1382,7 @@ function kbRunSubgraph(canvas, g) {
     render();
   };
   canvas.onclick = (e) => {
-    if (drag) return;
+    if (drag || dMoved) return;
     const rc = canvas.getBoundingClientRect();
     const mx = e.clientX - rc.left, my = e.clientY - rc.top;
     for (let i = 0; i < N; i++) {
@@ -2021,14 +2126,14 @@ function kbGraphMove(ev) {
     kgMoved = 1; kgTouched = true;
     kgCam.ry += dx * 0.005; kgCam.rx = Math.max(-1.5, Math.min(1.5, kgCam.rx + dy * 0.005));
     kgDown = { x: ev.clientX, y: ev.clientY };
-    kbRedraw();
+    kgLofiOn(); kgReqDraw();
     return;
   }
-  if (kgMode === 'force' && kgDragNode >= 0) {   // 力导: 拖拽单个节点
+  if (kgMode === 'force' && kgDragNode >= 0) {   // 力导: 拖拽单个节点（走 lofi + rAF 节流，避免全量重绘卡顿）
     kgMoved = 1; kgTouched = true;
     const cv = $('#kbGraphCanvas'); const rect = cv.getBoundingClientRect();
     kgPos[kgDragNode] = [(ev.clientX - rect.left - kgCW / 2) / kgView.k - kgView.x, (ev.clientY - rect.top - kgCH / 2) / kgView.k - kgView.y];
-    kbRedraw();
+    kgLofiOn(); kgReqDraw();
     return;
   }
   if (Math.abs(dx) + Math.abs(dy) <= 3) return;
@@ -2045,6 +2150,7 @@ function kbGraphUp(ev) {
   const cv = $('#kbGraphCanvas'); const rect = cv.getBoundingClientRect();
   const lx = ev.clientX - rect.left, ly = ev.clientY - rect.top;
   if (kgMode === 'force' && kgDragNode >= 0) {
+    kgLofiOff();   // 拖拽过程中开启了 lofi 节流，松手后恢复高清
     // 拖放完成: 移动过则锚定; 原地点击锚定节点则解锁, 否则打开详情/文档
     if (!wasMoved && kgAnchored.has(kgDragNode)) { kgAnchored.delete(kgDragNode); kgDragNode = -1; kbRedraw(); return; }
     if (!wasMoved) { const d = kgDragNode; kgDragNode = -1; kgPick = d; kbOpenNode(d); kbRedraw(); return; }
@@ -2227,7 +2333,9 @@ const kbGraphBack = $('#kbGraphBack');
 if (kbGraphBack) kbGraphBack.onclick = () => switchKbTab('qa');
 $('#kbGraphInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') kbLocate(e.target.value.trim()); });
 $('#kbDocBack').onclick = kbDocBack;
-document.querySelectorAll('.kb-tab').forEach((b) => { b.onclick = () => switchKbTab(b.dataset.kbtab); });
+document.querySelectorAll('.kb-tab[data-kbtab]').forEach((b) => { b.onclick = () => switchKbTab(b.dataset.kbtab); });
+document.querySelectorAll('.tool-switch-btn').forEach((b) => { b.onclick = () => switchToolTab(b.dataset.tooltab); });
+document.querySelectorAll('#toolsSubmenu .side-sub').forEach((b) => { b.onclick = () => switchToolTab(b.dataset.tooltab); });
 const kbCanvas = $('#kbGraphCanvas');
 kbCanvas.addEventListener('mousedown', kbGraphDown);
 kbCanvas.addEventListener('mousemove', kbGraphMove);
