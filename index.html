@@ -11,7 +11,7 @@
 </head>
 <body>
   <div class="bg-decor" aria-hidden="true"><img src="images/025.png" class="bg-mon bg-1" alt="" /><img src="images/001.png" class="bg-mon bg-2" alt="" /><img src="images/004.png" class="bg-mon bg-3" alt="" /><img src="images/007.png" class="bg-mon bg-4" alt="" /><img src="images/133.png" class="bg-mon bg-5" alt="" /><img src="images/094.png" class="bg-mon bg-6" alt="" /></div>
-  <aside class="sidebar"><div class="side-brand"><img class="side-brand-img" src="images/icon.png" alt="天王图鉴" /><span>天王图鉴</span></div><nav><button class="side-link active" data-view="main">▦ <span>赤红</span></button><button class="side-link" data-view="king">♛ <span>天王对策</span></button></nav></aside>
+  <aside class="sidebar"><div class="side-brand"><img class="side-brand-img" src="images/icon.png" alt="天王图鉴" /><span>天王图鉴</span></div><nav><button class="side-link active" data-view="main">▦ <span>赤红</span></button><button class="side-link" data-view="king">♛ <span>天王对策</span></button><button class="side-link" data-view="kb">📚 <span>知识库</span></button></nav></aside>
   <main class="app-shell">
     <header class="topbar">
       <div class="brand"><span class="brand-ball"><img src="images/icon.png" alt="宝可梦天王图鉴" /></span><div><p class="eyebrow">MY POKÉDEX · KING</p><h1>宝可梦天王图鉴</h1></div></div>
@@ -33,6 +33,73 @@
       </div>
       <div class="king-sub hidden" id="kingSubPage"><div id="kingBody"></div></div>
       <div class="empty hidden" id="kingEmpty">暂无数据</div>
+    </section>
+    <section class="content hidden" id="kbView">
+      <div class="section-heading">
+        <div><p class="eyebrow">知识库</p><h3 id="kbViewTitle">宝可梦知识库</h3></div>
+        <span class="kb-stats" id="kbStats">加载中…</span>
+      </div>
+      <div class="kb-tabs" role="tablist">
+        <button class="kb-tab active" data-kbtab="qa">问答</button>
+        <button class="kb-tab" data-kbtab="search">检索</button>
+        <button class="kb-tab" data-kbtab="graph">知识图谱</button>
+      </div>
+      <div class="kb-panel kb-qa-panel" id="kbQaPanel">
+        <div class="kb-chat" id="kbQaChat"></div>
+        <div class="kb-askbar">
+          <textarea id="kbQaInput" placeholder="输入问题，如：喷火龙的种族值 / 皮卡丘的进化链 / 猛火特性有什么效果…（Enter 发送）" autocomplete="off" rows="2"></textarea>
+          <button class="admin-btn primary" id="kbQaBtn">提问</button>
+        </div>
+      </div>
+      <div class="kb-panel hidden" id="kbSearchPanel">
+        <div class="kb-askbar">
+          <input id="kbSearchInput" placeholder="搜索宝可梦 / 招式 / 特性 / 道具 / 地点…" autocomplete="off" />
+          <button class="admin-btn primary" id="kbSearchBtn">搜索</button>
+        </div>
+        <div id="kbSearchResult"></div>
+        <div id="kbDocBox" class="hidden">
+          <button class="k-next-btn" id="kbDocBack">‹ 返回结果</button>
+          <div id="kbDocBody" class="kb-doc"></div>
+        </div>
+      </div>
+      <div class="kb-panel hidden" id="kbGraphPanel">
+        <div class="kb-graph-page">
+          <div class="kb-askbar kb-graph-toolbar">
+            <button class="admin-btn" id="kbGraphBack" title="返回知识库">‹ 返回</button>
+            <input id="kbGraphInput" placeholder="搜索节点，回车定位…" autocomplete="off" />
+            <button class="admin-btn primary" id="kbGraphBtn">定位</button>
+            <span class="kb-wsep"></span>
+            <span class="kb-tt">视图</span>
+            <button class="kb-wbtn on" id="kgVPart">分区</button>
+            <button class="kb-wbtn" id="kgVSub">聚焦子图</button>
+            <button class="kb-wbtn" id="kgVForce">力导</button>
+            <button class="kb-wbtn" id="kgV3d">3D</button>
+            <span id="kgSubDgrp" style="display:none;align-items:center;gap:4px;font-size:11.5px;color:#8fa2c0">
+              深度<button class="kb-wbtn on" id="kgSd1">1跳</button><button class="kb-wbtn" id="kgSd2">2跳</button>
+            </span>
+            <label class="kb-deg" title="仅显示连接数 ≥ 该值的节点"><b>度数</b>
+              <input type="range" id="kgDegCut" min="1" max="60" value="1"><span id="kgDegVal" class="kb-stat">1</span></label>
+            <button class="kb-wbtn" id="kgLayoutBtn">重新布局</button>
+            <button class="kb-wbtn" id="kgResetBtn">重置</button>
+            <span class="kb-stat" id="kgStat"></span>
+            <span class="kb-graph-hint" id="kgHint">滚轮缩放 · 拖拽平移 · 点击查看详情 · 双击聚焦</span>
+          </div>
+          <canvas id="kbGraphCanvas"></canvas>
+          <div id="kbFilters"></div>
+          <div class="kb-legend" id="kbLegend" style="display:none">
+            <div class="kb-legend-cap">● 节点类型</div>
+            <div class="kb-lrow kb-static"><i style="background:#f87171"></i>属性</div>
+            <div class="kb-lrow kb-static"><i style="background:#60a5fa"></i>宝可梦</div>
+            <div class="kb-lrow kb-static"><i style="background:#4ade80"></i>招式</div>
+            <div class="kb-lrow kb-static"><i style="background:#fb923c"></i>特性</div>
+            <div class="kb-lrow kb-static"><i style="background:#c084fc"></i>道具</div>
+            <div class="kb-lrow kb-static"><i style="background:#facc15"></i>地点</div>
+            <div class="kb-legend-cap" style="margin-top:8px">· 连线关系</div>
+            <div id="kbRelLg"></div>
+          </div>
+          <div id="kbGdDrawer" class="kb-gd-drawer hidden"></div>
+        </div>
+      </div>
     </section>
   </main>
   <div class="modal hidden" id="detailModal">

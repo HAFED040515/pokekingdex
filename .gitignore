@@ -4,6 +4,7 @@ npm-cache/
 dist/
 dist-new/
 dist-v3/
+release/
 *.log
 .cache/
 .userdata/**

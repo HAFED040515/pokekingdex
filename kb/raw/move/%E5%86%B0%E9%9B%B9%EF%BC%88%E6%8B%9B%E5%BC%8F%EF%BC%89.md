@@ -1,0 +1,250 @@
+# 冰雹（招式）
+> 类别: move
+> 源: https://wiki.52poke.com/wiki/%E5%86%B0%E9%9B%B9%EF%BC%88%E6%8B%9B%E5%BC%8F%EF%BC%89
+
+## 基础信息
+- 属性：冰
+- 分类：变化
+- 威力：无
+- 命中：无
+- PP：10
+
+## 招式附加效果
+- 招式效果（天气影响）：冰雹；冰冷岩石
+## 招式说明
+- 太陽 月亮 究極之日 究極之月：在５回合内一直降冰雹，除冰属性的宝可梦以外，给予全体宝可梦伤害。
+- Let's Go！皮卡丘 Let's Go！伊布：在５回合内一直降冰雹，除冰属性的宝可梦以外，给予全体宝可梦伤害。
+- 劍 盾：在５回合内一直降冰雹，除冰属性的宝可梦以外，给予全体宝可梦伤害。
+- 晶灿钻石 明亮珍珠：在５回合内一直降冰雹，除冰属性的宝可梦以外，给予全体宝可梦伤害。
+- 传说 阿尔宙斯：在５回合内一直降冰雹，除冰属性的宝可梦以外，给予全体宝可梦伤害。
+- 朱 紫：无法使用这个招式。虽然忘记之后就再也想不起来了，但还是建议忘记这个招式。
+## 招式变更
+### 第四世代
+- 新增效果：携带了道具冰冷岩石的情况下，冰雹持续时间延长至8回合。
+### 第六世代
+- 新增效果：如果当前天气为大雨、大日照、乱流其中之一，招式使用失败。
+## 可以学会该招式的宝可梦
+### 通过等级提升
+- 穿山鼠（＃027）：冰/钢　习得等级：42；42
+- 穿山王（＃028）：冰/钢
+- 小海狮（＃086）：水　习得等级：53；53；53
+- 白海狮（＃087）：水/冰　习得等级：65；65；65
+- 急冻鸟（＃144）：冰/飞行　习得等级：85；85；57；57；50
+- 飘浮泡泡（＃351）：一般　习得等级：20；20；30；20；20
+- 雪童子（＃361）：冰　习得等级：37；40；40；40；50；45
+- 冰鬼护（＃362）：冰　习得等级：42；40；40；40；54；47
+- 海豹球（＃363）：冰/水　习得等级：31；31；31；31；36；48
+- 海魔狮（＃364）：冰/水　习得等级：31；31；31；31；38；58
+- 帝牙海狮（＃365）：冰/水　习得等级：31；31；31；31；38；64
+- 冰伊布（＃471）：冰　习得等级：64；64；37；37；35
+- 象牙猪（＃473）：冰/地面　习得等级：25；25；21；21
+- 雪妖女（＃478）：冰/幽灵　习得等级：40；40；40；54；40
+- 迷你冰（＃582）：冰　习得等级：40；40；40；20
+- 多多冰（＃583）：冰　习得等级：42；42；42；20
+- 双倍多多冰（＃584）：冰　习得等级：42；42；42；20
+- 喷嚏熊（＃613）：冰　习得等级：49；49；49；30
+- 冻原熊（＃614）：冰　习得等级：53；53；53；30
+- 冰雪龙（＃698）：岩石/冰　习得等级：38；38；48
+- 冰雪巨龙（＃699）：岩石/冰　习得等级：38；38；54
+- 雪绒蛾（＃873）：冰/虫　习得等级：28
+- 冰砌鹅（＃875）：冰　习得等级：42
+### 通过招式学习器
+- 杰尼龟（＃007）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 卡咪龟（＃008）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 水箭龟（＃009）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 穿山鼠（＃027）：冰/钢　习得等级：yes；yes
+- 穿山王（＃028）：冰/钢　习得等级：yes；yes
+- 六尾（＃037）：冰　习得等级：yes；yes
+- 九尾（＃038）：冰/妖精　习得等级：yes；yes
+- 可达鸭（＃054）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 哥达鸭（＃055）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 蚊香蝌蚪（＃060）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 蚊香君（＃061）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 蚊香泳士（＃062）：水/格斗　习得等级：yes；yes；yes；yes；yes；yes
+- 玛瑙水母（＃072）：水/毒　习得等级：yes；yes；yes；yes；yes；yes
+- 毒刺水母（＃073）：水/毒　习得等级：yes；yes；yes；yes；yes；yes
+- 呆呆兽（＃079）：水/超能力　习得等级：yes；yes；yes；yes；yes；yes
+- 呆呆兽（＃079）：超能力　习得等级：yes
+- 呆壳兽（＃080）：水/超能力　习得等级：yes；yes；yes；yes；yes；yes
+- 呆壳兽（＃080）：毒/超能力　习得等级：yes
+- 小海狮（＃086）：水　习得等级：yes；yes；yes；yes；yes
+- 白海狮（＃087）：水/冰　习得等级：yes；yes；yes；yes；yes
+- 大舌贝（＃090）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 刺甲贝（＃091）：水/冰　习得等级：yes；yes；yes；yes；yes；yes
+- 大钳蟹（＃098）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 巨钳蟹（＃099）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 吉利蛋（＃113）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 袋兽（＃115）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 墨海马（＃116）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 海刺龙（＃117）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 角金鱼（＃118）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 金鱼王（＃119）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 海星星（＃120）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 宝石海星（＃121）：水/超能力　习得等级：yes；yes；yes；yes；yes；yes
+- 魔牆人偶（＃122）：冰/超能力　习得等级：yes
+- 迷唇姐（＃124）：冰/超能力　习得等级：yes；yes；yes；yes；yes；yes
+- 暴鲤龙（＃130）：水/飞行　习得等级：yes；yes；yes；yes；yes；yes
+- 拉普拉斯（＃131）：水/冰　习得等级：yes；yes；yes；yes；yes；yes
+- 水伊布（＃134）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 菊石兽（＃138）：岩石/水　习得等级：yes；yes；yes；yes；yes；yes
+- 多刺菊石兽（＃139）：岩石/水　习得等级：yes；yes；yes；yes；yes；yes
+- 化石盔（＃140）：岩石/水　习得等级：yes；yes；yes；yes；yes；yes
+- 镰刀盔（＃141）：岩石/水　习得等级：yes；yes；yes；yes；yes；yes
+- 急冻鸟（＃144）：冰/飞行　习得等级：yes；yes；yes；yes；yes；yes
+- 闪电鸟（＃145）：电/飞行　习得等级：yes
+- 迷你龙（＃147）：龙　习得等级：yes；yes；yes；yes；yes；yes
+- 哈克龙（＃148）：龙　习得等级：yes；yes；yes；yes；yes；yes
+- 快龙（＃149）：龙/飞行　习得等级：yes；yes；yes；yes；yes；yes
+- 超梦（＃150）：超能力　习得等级：yes；yes；yes；yes；yes；yes
+- 梦幻（＃151）：超能力　习得等级：yes；yes；yes；yes；yes；yes
+- 小锯鳄（＃158）：水　习得等级：yes；yes；yes；yes；yes
+- 蓝鳄（＃159）：水　习得等级：yes；yes；yes；yes；yes
+- 大力鳄（＃160）：水　习得等级：yes；yes；yes；yes；yes
+- 灯笼鱼（＃170）：水/电　习得等级：yes；yes；yes；yes；yes；yes
+- 电灯怪（＃171）：水/电　习得等级：yes；yes；yes；yes；yes；yes
+- 玛力露（＃183）：水/妖精　习得等级：yes；yes；yes；yes；yes；yes
+- 玛力露丽（＃184）：水/妖精　习得等级：yes；yes；yes；yes；yes；yes
+- 蚊香蛙皇（＃186）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 乌波（＃194）：水/地面　习得等级：yes；yes；yes；yes；yes；yes
+- 沼王（＃195）：水/地面　习得等级：yes；yes；yes；yes；yes；yes
+- 呆呆王（＃199）：水/超能力　习得等级：yes；yes；yes；yes；yes；yes
+- 呆呆王（＃199）：毒/超能力　习得等级：yes
+- 千针鱼（＃211）：水/毒　习得等级：yes；yes；yes；yes；yes；yes
+- 狃拉（＃215）：恶/冰　习得等级：yes；yes；yes；yes；yes；yes
+- 小山猪（＃220）：冰/地面　习得等级：yes；yes；yes；yes；yes；yes
+- 长毛猪（＃221）：冰/地面　习得等级：yes；yes；yes；yes；yes；yes
+- 太阳珊瑚（＃222）：水/岩石　习得等级：yes；yes；yes；yes；yes；yes
+- 太阳珊瑚（＃222）：幽灵　习得等级：yes
+- 信使鸟（＃225）：冰/飞行　习得等级：yes；yes；yes；yes；yes；yes
+- 巨翅飞鱼（＃226）：水/飞行　习得等级：yes；yes；yes；yes；yes；yes
+- 刺龙王（＃230）：水/龙　习得等级：yes；yes；yes；yes；yes；yes
+- 迷唇娃（＃238）：冰/超能力　习得等级：yes；yes；yes；yes；yes；yes
+- 幸福蛋（＃242）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 水君（＃245）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 洛奇亚（＃249）：超能力/飞行　习得等级：yes；yes；yes；yes；yes；yes
+- 水跃鱼（＃258）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 沼跃鱼（＃259）：水/地面　习得等级：yes；yes；yes；yes；yes；yes
+- 巨沼怪（＃260）：水/地面　习得等级：yes；yes；yes；yes；yes；yes
+- 莲叶童子（＃270）：水/草　习得等级：yes；yes；yes；yes；yes；yes
+- 莲帽小童（＃271）：水/草　习得等级：yes；yes；yes；yes；yes；yes
+- 乐天河童（＃272）：水/草　习得等级：yes；yes；yes；yes；yes；yes
+- 长翅鸥（＃278）：水/飞行　习得等级：yes；yes；yes；yes；yes；yes
+- 大嘴鸥（＃279）：水/飞行　习得等级：yes；yes；yes；yes；yes；yes
+- 露力丽（＃298）：一般/妖精　习得等级：yes；yes；yes；yes；yes；yes
+- 利牙鱼（＃318）：水/恶　习得等级：yes；yes；yes；yes；yes；yes
+- 巨牙鲨（＃319）：水/恶　习得等级：yes；yes；yes；yes；yes；yes
+- 吼吼鲸（＃320）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 吼鲸王（＃321）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 月石（＃337）：岩石/超能力　习得等级：yes
+- 泥泥鳅（＃339）：水/地面　习得等级：yes；yes；yes；yes；yes；yes
+- 鲶鱼王（＃340）：水/地面　习得等级：yes；yes；yes；yes；yes；yes
+- 龙虾小兵（＃341）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 铁螯龙虾（＃342）：水/恶　习得等级：yes；yes；yes；yes；yes；yes
+- 丑丑鱼（＃349）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 美纳斯（＃350）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 飘浮泡泡（＃351）：一般　习得等级：yes；yes；yes；yes；yes
+- 阿勃梭鲁（＃359）：恶　习得等级：yes；yes；yes；yes；yes；yes
+- 雪童子（＃361）：冰　习得等级：yes；yes；yes；yes；yes；yes
+- 冰鬼护（＃362）：冰　习得等级：yes；yes；yes；yes；yes；yes
+- 海豹球（＃363）：冰/水　习得等级：yes；yes；yes；yes；yes；yes
+- 海魔狮（＃364）：冰/水　习得等级：yes；yes；yes；yes；yes；yes
+- 帝牙海狮（＃365）：冰/水　习得等级：yes；yes；yes；yes；yes；yes
+- 珍珠贝（＃366）：水　习得等级：yes；yes；yes；yes；yes
+- 猎斑鱼（＃367）：水　习得等级：yes；yes；yes；yes；yes
+- 樱花鱼（＃368）：水　习得等级：yes；yes；yes；yes；yes
+- 古空棘鱼（＃369）：水/岩石　习得等级：yes；yes；yes；yes；yes；yes
+- 爱心鱼（＃370）：水　习得等级：yes；yes；yes；yes；yes
+- 雷吉艾斯（＃378）：冰　习得等级：yes；yes；yes；yes；yes；yes
+- 盖欧卡（＃382）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 波加曼（＃393）：水　习得等级：yes；yes；yes；yes
+- 波皇子（＃394）：水　习得等级：yes；yes；yes；yes
+- 帝王拿波（＃395）：水/钢　习得等级：yes；yes；yes；yes
+- 泳圈鼬（＃418）：水　习得等级：yes；yes；yes；yes
+- 浮潜鼬（＃419）：水　习得等级：yes；yes；yes；yes
+- 无壳海兔（＃422）：水　习得等级：yes；yes；yes；yes；yes
+- 海兔兽（＃423）：水/地面　习得等级：yes；yes；yes；yes；yes
+- 小福蛋（＃440）：一般　习得等级：yes；yes；yes；yes；yes
+- 荧光鱼（＃456）：水　习得等级：yes；yes；yes；yes
+- 霓虹鱼（＃457）：水　习得等级：yes；yes；yes；yes
+- 小球飞鱼（＃458）：水/飞行　习得等级：yes；yes；yes；yes；yes
+- 雪笠怪（＃459）：草/冰　习得等级：yes；yes；yes；yes；yes
+- 暴雪王（＃460）：草/冰　习得等级：yes；yes；yes；yes；yes
+- 玛狃拉（＃461）：恶/冰　习得等级：yes；yes；yes；yes；yes
+- 冰伊布（＃471）：冰　习得等级：yes；yes；yes；yes；yes
+- 象牙猪（＃473）：冰/地面　习得等级：yes；yes；yes；yes；yes
+- 雪妖女（＃478）：冰/幽灵　习得等级：yes；yes；yes；yes；yes
+- 帕路奇亚（＃484）：水/龙　习得等级：yes；yes；yes；yes；yes
+- 霏欧纳（＃489）：水　习得等级：yes；yes；yes；yes
+- 玛纳霏（＃490）：水　习得等级：yes；yes；yes；yes
+- 阿尔宙斯（＃493）：一般　习得等级：yes；yes；yes；yes
+- 水水獭（＃501）：水　习得等级：yes；yes；yes
+- 双刃丸（＃502）：水　习得等级：yes；yes；yes
+- 大剑鬼（＃503）：水　习得等级：yes；yes；yes
+- 冷水猴（＃515）：水　习得等级：yes；yes；yes
+- 冷水猿（＃516）：水　习得等级：yes；yes；yes
+- 圆蝌蚪（＃535）：水　习得等级：yes；yes；yes；yes
+- 蓝蟾蜍（＃536）：水/地面　习得等级：yes；yes；yes；yes
+- 蟾蜍王（＃537）：水/地面　习得等级：yes；yes；yes；yes
+- 野蛮鲈鱼（＃550）：水　习得等级：yes；yes；yes；yes
+- 鸭宝宝（＃580）：水/飞行　习得等级：yes；yes；yes
+- 舞天鹅（＃581）：水/飞行　习得等级：yes；yes；yes
+- 迷你冰（＃582）：冰　习得等级：yes；yes；yes；yes
+- 多多冰（＃583）：冰　习得等级：yes；yes；yes；yes
+- 双倍多多冰（＃584）：冰　习得等级：yes；yes；yes；yes
+- 轻飘飘（＃592）：水/幽灵　习得等级：yes；yes；yes；yes
+- 胖嘟嘟（＃593）：水/幽灵　习得等级：yes；yes；yes；yes
+- 保姆曼波（＃594）：水　习得等级：yes；yes；yes
+- 喷嚏熊（＃613）：冰　习得等级：yes；yes；yes；yes
+- 冻原熊（＃614）：冰　习得等级：yes；yes；yes；yes
+- 几何雪花（＃615）：冰　习得等级：yes；yes；yes；yes
+- 酋雷姆（＃646）：龙/冰　习得等级：yes；yes；yes；yes
+- 凯路迪欧（＃647）：水/格斗　习得等级：yes；yes；yes；yes
+- 垃垃藻（＃690）：毒/水　习得等级：yes；yes；yes
+- 毒藻龙（＃691）：毒/龙　习得等级：yes；yes；yes
+- 冰雪龙（＃698）：岩石/冰　习得等级：yes；yes；yes
+- 冰雪巨龙（＃699）：岩石/冰　习得等级：yes；yes；yes
+- 小碎钻（＃703）：岩石/妖精　习得等级：yes；yes；yes
+- 黏美龙（＃706）：龙　习得等级：yes；yes；yes
+- 冰宝（＃712）：冰　习得等级：yes；yes；yes
+- 冰岩怪（＃713）：冰　习得等级：yes；yes；yes
+- 哲尔尼亚斯（＃716）：妖精　习得等级：yes；yes；yes
+- 蒂安希（＃719）：岩石/妖精　习得等级：yes；yes；yes
+- 球球海狮（＃728）：水　习得等级：yes；yes
+- 花漾海狮（＃729）：水　习得等级：yes；yes
+- 西狮海壬（＃730）：水/妖精　习得等级：yes；yes
+- 好胜毛蟹（＃740）：格斗/冰　习得等级：yes
+- 弱丁鱼（＃746）：水　习得等级：yes；yes
+- 好坏星（＃747）：毒/水　习得等级：yes；yes
+- 超坏星（＃748）：毒/水　习得等级：yes；yes
+- 胆小虫（＃767）：虫/水　习得等级：yes；yes
+- 具甲武者（＃768）：虫/水　习得等级：yes；yes
+- 拳海参（＃771）：水　习得等级：yes；yes
+- 属性：空（＃772）：一般　习得等级：yes；yes
+- 银伴战兽（＃773）：一般　习得等级：yes；yes
+- 魔灵珊瑚（＃864）：幽灵　习得等级：yes
+- 踏冰人偶（＃866）：冰/超能力　习得等级：yes
+- 雪绒蛾（＃873）：冰/虫　习得等级：yes
+- 冰砌鹅（＃875）：冰　习得等级：yes
+- 雷鳥海獸（＃881）：電/冰　习得等级：yes
+- 鳃鱼海獸（＃883）：水/冰　习得等级：yes
+- 雪暴马（＃896）：冰　习得等级：yes
+- 蕾冠王（＃898）：超能力/冰　习得等级：yes
+### 通过教授招式
+- 梦幻（＃151）：超能力
+- 1
+## 招式动画
+- 招式动画截图参见神奇宝贝百科原文。
+## 名字
+- 日语：あられ（Arare）
+- 中文（游戏）：冰雹
+- 简体中文：冰雹
+- 繁体中文：冰雹
+- 繁体中文（香港）：冰雹
+- 英语：Hail
+- 法语：Grêle
+- 德语：Hagelsturm
+- 意大利语：Grandine
+- es：Granizo
+- 韩语：싸라기눈（Ssaragi Nun）
+## 细节
+- 第九世代冰雹被替换为下雪，该招式也随之移除。

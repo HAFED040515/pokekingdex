@@ -1,8 +1,9 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const crypto = require('crypto');
+const kb = require('./kb.js'); // 宝可梦知识库检索模块(52poke-kb 移植)
 
 const APP_NAME = '宝可梦天王图鉴';
 
@@ -53,10 +54,13 @@ if (userCfg.portable) {
   // 候选旧数据源（按优先级）
   const candidates = [];
 
-  // 1) 旧版 AppData 目录（安装版）
+  // 1) 系统备份目录（AppData\宝可梦天王图鉴）：由「数据继承」机制双写维护，是最新最全的数据源
+  candidates.push(path.join(app.getPath('appData'), APP_NAME, 'pokemon-data.json'));
+
+  // 2) 旧版 AppData 目录（旧「宝可梦全图鉴」安装版）
   candidates.push(path.join(app.getPath('appData'), '宝可梦全图鉴', 'pokemon-data.json'));
 
-  // 2) 旧版便携版 data 目录（从 exe 所在目录逐级向上查找）
+  // 3) 旧版便携版 data 目录（从 exe 所在目录逐级向上查找）
   const exeDir = path.dirname(app.getPath('exe'));
   for (const up of ['.', '..', path.join('..', '..'), path.join('..', '..', '..'), path.join('..', '..', '..', '..'), path.join('..', '..', '..', '..', '..')]) {
     const base = path.resolve(exeDir, up);
@@ -98,26 +102,83 @@ if (userCfg.portable) {
   }
 })();
 
-// ---- 图鉴（PokéDex）数据持久化（沿用原项目能力）----
-ipcMain.handle('dex:read-data', () => {
+// ---- 图鉴数据持久化：多源聚合读取 + 双写备份 ----
+// 数据「继承」机制：数据可能分散在多个位置（当前数据目录 / AppData 系统备份 / 旧版 AppData 目录）。
+//   读取时对全部候选做合并（caught 取并集、overrides 叠加覆盖），任一次写入都不会因换安装目录、
+//   重装、升级、解压新版本而「归零」；
+//   写入时同时写当前数据目录与 AppData 系统备份，系统备份不随应用卸载/删除而丢失。
+const DATA_SYS_BACKUP_DIR = () => path.join(app.getPath('appData'), APP_NAME);
+
+function readDataFile(dir) {
   try {
-    const raw = fs.readFileSync(path.join(app.getPath('userData'), 'pokemon-data.json'), 'utf8');
-    return JSON.parse(raw);
-  } catch (err) {
-    return null;
+    const d = JSON.parse(fs.readFileSync(path.join(dir, 'pokemon-data.json'), 'utf8'));
+    return d && typeof d === 'object' ? d : null;
+  } catch (err) { return null; }
+}
+
+// 数据候选源（按优先级：当前 > 系统备份 > 旧版）
+function dataCandidates() {
+  const seen = new Set();
+  const candidates = [
+    { dir: app.getPath('userData'), label: '当前数据' },
+    { dir: DATA_SYS_BACKUP_DIR(), label: '系统备份' },
+    { dir: path.join(app.getPath('appData'), '宝可梦全图鉴'), label: '旧版数据' }
+  ];
+  return candidates.filter((c) => (seen.has(c.dir) ? false : (seen.add(c.dir), true)));
+}
+
+// 聚合：caught 并集、overrides 覆盖合并（后源优先），返回合并后的完整数据
+function mergeDataSources() {
+  const merged = { caught: [], overrides: {} };
+  for (const c of dataCandidates()) {
+    const d = readDataFile(c.dir);
+    if (!d) continue;
+    const before = merged.caught.length;
+    merged.caught = [...new Set([...merged.caught, ...(d.caught || [])])];
+    Object.assign(merged.overrides, d.overrides || {});
+    if (merged.caught.length > before) console.log('[数据继承] 来自「' + c.label + '」：' + (d.caught || []).length + ' 只捕获');
   }
+  return merged;
+}
+
+ipcMain.handle('dex:read-data', () => {
+  const merged = mergeDataSources();
+  // 若从系统/旧版备份合并出比当前目录更多的数据，回写当前数据目录，
+  // 保证便携模式整个文件夹复制/迁移时携带的是完整数据。
+  try {
+    const cur = readDataFile(app.getPath('userData'));
+    if (cur && merged.caught.length > (cur.caught || []).length) {
+      const file = path.join(app.getPath('userData'), 'pokemon-data.json');
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file + '.tmp', JSON.stringify(merged), 'utf8');
+      fs.renameSync(file + '.tmp', file);
+      console.log('[数据继承] 已回写完整数据到当前目录：' + merged.caught.length + ' 只');
+    }
+  } catch (err) { /* 回写失败仅影响提效，不影响读取 */ }
+  return merged;
 });
 
 ipcMain.handle('dex:write-data', (event, payload) => {
+  const json = JSON.stringify(payload || {}, 'utf8');
+  const primary = path.join(app.getPath('userData'), 'pokemon-data.json');
   try {
-    const file = path.join(app.getPath('userData'), 'pokemon-data.json');
-    const tmp = file + '.tmp';
-    fs.writeFileSync(tmp, JSON.stringify(payload || {}), 'utf8');
-    fs.renameSync(tmp, file); // 原子替换，避免写入中断损坏文件
-    return { ok: true };
+    fs.mkdirSync(path.dirname(primary), { recursive: true });
+    const tmp = primary + '.tmp';
+    fs.writeFileSync(tmp, json, 'utf8');
+    fs.renameSync(tmp, primary); // 原子替换，避免写入中断损坏文件
   } catch (err) {
     return { ok: false, error: String(err) };
   }
+  // 同步写 AppData 系统备份：卸载 / 重装 / 换安装目录后仍可通过它恢复数据
+  try {
+    const backupDir = DATA_SYS_BACKUP_DIR();
+    const backup = path.join(backupDir, 'pokemon-data.json');
+    fs.mkdirSync(backupDir, { recursive: true });
+    const tmp = backup + '.tmp';
+    fs.writeFileSync(tmp, json, 'utf8');
+    fs.renameSync(tmp, backup);
+  } catch (err) { /* 备份失败不影响主数据写入 */ }
+  return { ok: true };
 });
 
 ipcMain.handle('dex:save-data-file', async (event, payload) => {
@@ -244,20 +305,26 @@ function fingerprint(kings) {
 }
 
 function readCache() {
-  try {
-    const raw = fs.readFileSync(CACHE_FILE(), 'utf8');
-    const obj = JSON.parse(raw);
-    return obj && Array.isArray(obj.kings) ? obj : null;
-  } catch (err) {
-    return null;
+  const candidates = [CACHE_FILE(), path.join(DATA_SYS_BACKUP_DIR(), 'king-cache.json')];
+  for (const file of candidates) {
+    try {
+      const obj = JSON.parse(fs.readFileSync(file, 'utf8'));
+      if (obj && Array.isArray(obj.kings)) return obj;
+    } catch (err) { /* 该位置无缓存，尝试下一候选 */ }
   }
+  return null;
 }
 
 function writeCacheAtomic(obj) {
-  const file = CACHE_FILE();
-  const tmp = file + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(obj), 'utf8');
-  fs.renameSync(tmp, file);
+  // 写当前数据目录 + 系统备份（与图鉴数据保持同一「继承」策略）
+  for (const file of [CACHE_FILE(), path.join(DATA_SYS_BACKUP_DIR(), 'king-cache.json')]) {
+    try {
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const tmp = file + '.tmp';
+      fs.writeFileSync(tmp, JSON.stringify(obj), 'utf8');
+      fs.renameSync(tmp, file);
+    } catch (err) { /* 单点写失败不影响其他落点 */ }
+  }
 }
 
 function readMetaOnly() {
@@ -432,6 +499,19 @@ ipcMain.handle('king:update', async (event, inviteRaw) => {
 ipcMain.handle('king:cancel', () => {
   if (running) running.cancelRequested = true;
   return { ok: true };
+});
+
+// ---- 知识库 IPC（52poke-kb 移植）----
+ipcMain.handle('kb:qa', async (event, q) => kb.qa(String(q || '').trim()));
+ipcMain.handle('kb:search', (event, q, topK) => kb.search(String(q || '').trim(), topK || 8));
+ipcMain.handle('kb:ext-search', (event, q, limit) => kb.extSearch(String(q || '').trim(), limit || 5));
+ipcMain.handle('kb:stats', () => kb.stats());
+ipcMain.handle('kb:graph', () => kb.getGraph());
+ipcMain.handle('kb:doc', (event, uid) => kb.docPage(String(uid || '')));
+ipcMain.handle('kb:typeview', (event, name) => kb.typeView(String(name || '')));
+ipcMain.handle('kb:open-external', (event, url) => {
+  const u = String(url || '');
+  if (/^https?:\/\//.test(u)) shell.openExternal(u);
 });
 
 // ---- 窗口 ----

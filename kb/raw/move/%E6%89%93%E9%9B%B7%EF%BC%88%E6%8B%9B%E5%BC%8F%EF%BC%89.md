@@ -1,0 +1,345 @@
+# 打雷（招式）
+> 类别: move
+> 源: https://wiki.52poke.com/wiki/%E6%89%93%E9%9B%B7%EF%BC%88%E6%8B%9B%E5%BC%8F%EF%BC%89
+
+## 基础信息
+- 属性：电
+- 分类：特殊
+- 威力：110
+- 命中：70
+- PP：10
+
+## 招式附加效果
+攻击目标造成伤害。
+- 招式效果（麻痹）：30
+在天气为大晴天或大日照状态下，打雷的命中降低至50。在天气为下雨或大雨状态下，
+可以击中处于空中状态的宝可梦。
+## 招式说明
+- 太陽 月亮 究極之日 究極之月：向对手劈下暴雷进行攻击。有时会让对手陷入麻痹状态。
+- Let's Go！皮卡丘 Let's Go！伊布：向对手劈下暴雷进行攻击。有时会让对手陷入麻痹状态。
+- 劍 盾：向对手劈下暴雷进行攻击。有时会让对手陷入麻痹状态。
+- 晶灿钻石 明亮珍珠：向对手劈下暴雷进行攻击。有时会让对手陷入麻痹状态。
+- 传说 阿尔宙斯：向对手劈下暴雷进行攻击。有时会让对手陷入麻痹状态。
+- 朱 紫：向对手劈下暴雷进行攻击。有时会让对手陷入麻痹状态。
+- 传说 Z-A：劈下暴雷进行攻击。有时也会让对手陷入麻痹状态。
+- Champions：有30%的机率会让对手陷入麻痹状态。 下雨状态时，必定会命中对手， 也会击中空中状态的对手。
+## 招式变更
+### 第二世代
+- 造成麻痹状态的几率：10％ → 30％
+- 增加效果：可以击中空中状态的宝可梦。在天气为大晴天状态下，打雷的命中降低至50。在天气为下雨状态下，打雷必定命中。
+### 第六世代
+*威力：120 → 110
+- 增加效果：在天气为大日照状态下，打雷的命中降低至50。在天气为大雨状态下，打雷必定命中。
+### 仅在传说 阿尔宙斯中
+- 传说 阿尔宙斯　威力100/命中75/PP5　效果：命中后30%几率对手陷入3回合麻痹状态　迅捷：威力80／效果：命中后30%几率对手陷入2回合麻痹状态　刚猛：威力120／命中90／效果：命中后50%几率对手陷入4回合麻痹状态
+## 可以学会该招式的宝可梦
+### 通过等级提升
+- 皮卡丘（＃025）：电　习得等级：43；41；41；45；50；50；58；44；44
+- 雷丘（＃026）：电
+- 雷丘（＃026）：电/超能力
+- 小磁怪（＃081）：电/钢
+- 三合一磁怪（＃082）：电/钢
+- 霹雳电球（＃100）：电/草
+- 顽皮雷弹（＃101）：电/草
+- 电击兽（＃125）：电　习得等级：54；58；58；58；62；55；55；58；58
+- 雷伊布（＃135）：电　习得等级：54；52；52；71；71；45；45；50；50
+- 闪电鸟（＃145）：电/飞行　习得等级：51；73；85；78；78；78；78；55；55
+- 皮丘（＃172）：电
+- 咩利羊（＃179）：电　习得等级：37；37；46；55；46；46；46
+- 茸茸羊（＃180）：电　习得等级：45；45；53；65；56；56；56
+- 电龙（＃181）：电　习得等级：57；57；68；79；62；62；62
+- 电击怪（＃239）：电　习得等级：49；49；46；56；43；43；48；48
+- 雷公（＃243）：电　习得等级：71；71；71；85；85；85；72；72
+- 落雷兽（＃309）：电　习得等级：36；49；52；52；49；44
+- 雷电兽（＃310）：电　习得等级：45；61；66；66；54；54
+- 正电拍拍（＃311）：电　习得等级：37；38；42；42；43；43
+- 负电拍拍（＃312）：电　习得等级：37；38；42；42；43；43
+- 小猫怪（＃403）：电
+- 勒克猫（＃404）：电
+- 伦琴猫（＃405）：电
+- 帕奇利兹（＃417）：电　习得等级：49
+- 自爆磁怪（＃462）：电/钢
+- 电击魔兽（＃466）：电　习得等级：58；62；55；55；58；58
+- 洛托姆（＃479）：电/幽灵
+- 雷电云（＃642）：电/飞行　习得等级：67；67；67；65；65
+- 捷克罗姆（＃644）：龙/电　习得等级：78；78；78；64；64
+- 伞电蜥（＃694）：电/一般　习得等级：44
+- 光电伞蜥（＃695）：电/一般
+- 咚咚鼠（＃702）：电/妖精　习得等级：45；45；60；60
+- 密勒顿（＃1008）：电/龙　习得等级：84
+- 猛雷鼓（＃1021）：电/龙　习得等级：91
+### 通过招式学习器
+- 小拉达（＃019）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 拉达（＃020）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 皮卡丘（＃025）：电　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 雷丘（＃026）：电　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 雷丘（＃026）：电/超能力　习得等级：yes；yes；yes
+- 尼多兰（＃029）：毒　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 尼多娜（＃030）：毒　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 尼多后（＃031）：毒/地面　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 尼多朗（＃032）：毒　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 尼多力诺（＃033）：毒　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 尼多王（＃034）：毒/地面　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 皮皮（＃035）：妖精　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 皮可西（＃036）：妖精　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 胖丁（＃039）：一般/妖精　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 胖可丁（＃040）：一般/妖精　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 喵喵（＃052）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 喵喵（＃052）：钢　习得等级：yes；yes
+- 喵喵（＃052）：恶　习得等级：yes；yes；yes
+- 猫老大（＃053）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 猫老大（＃053）：恶　习得等级：yes；yes；yes
+- 猴怪（＃056）：格斗　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 火爆猴（＃057）：格斗　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 小拳石（＃074）：岩石/电　习得等级：yes；yes
+- 隆隆石（＃075）：岩石/电　习得等级：yes；yes
+- 隆隆岩（＃076）：岩石/电　习得等级：yes；yes
+- 小磁怪（＃081）：电/钢　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 三合一磁怪（＃082）：电/钢　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 臭泥（＃088）：毒　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 臭泥（＃088）：毒/恶　习得等级：yes
+- 臭臭泥（＃089）：毒　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 臭臭泥（＃089）：毒/恶　习得等级：yes
+- 鬼斯（＃092）：幽灵/毒　习得等级：yes；yes；yes
+- 鬼斯通（＃093）：幽灵/毒　习得等级：yes；yes；yes
+- 耿鬼（＃094）：幽灵/毒　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 霹雳电球（＃100）：电　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 霹雳电球（＃100）：电/草　习得等级：yes
+- 顽皮雷弹（＃101）：电　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 顽皮雷弹（＃101）：电/草　习得等级：yes
+- 嘎啦嘎啦（＃105）：火/幽灵　习得等级：yes
+- 大舌头（＃108）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 瓦斯弹（＃109）：毒　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 双弹瓦斯（＃110）：毒　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 双弹瓦斯（＃110）：毒/妖精　习得等级：yes；yes
+- 独角犀牛（＃111）：地面/岩石　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 钻角犀兽（＃112）：地面/岩石　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 吉利蛋（＃113）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 袋兽（＃115）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 海星星（＃120）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 宝石海星（＃121）：水/超能力　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 魔墙人偶（＃122）：超能力/妖精　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 魔牆人偶（＃122）：冰/超能力　习得等级：yes
+- 电击兽（＃125）：电　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 肯泰罗（＃128）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 暴鲤龙（＃130）：水/飞行　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 拉普拉斯（＃131）：水/冰　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 雷伊布（＃135）：电　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 多边兽（＃137）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 卡比兽（＃143）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 闪电鸟（＃145）：电/飞行　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 迷你龙（＃147）：龙　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 哈克龙（＃148）：龙　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 快龙（＃149）：龙/飞行　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 超梦（＃150）：超能力　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 梦幻（＃151）：超能力　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 尾立（＃0161）：一般　习得等级：yes
+- 大尾立（＃162）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 灯笼鱼（＃170）：水/电　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 电灯怪（＃171）：水/电　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 皮丘（＃172）：电　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 咩利羊（＃179）：电　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 茸茸羊（＃180）：电　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 电龙（＃181）：电　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 长尾怪手（＃190）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 梦妖（＃200）：幽灵　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 麒麟奇（＃203）：一般/超能力　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 土龙弟弟（＃206）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 布鲁（＃209）：妖精　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 布鲁皇（＃210）：妖精　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 多边兽Ⅱ（＃233）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 惊角鹿（＃234）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 电击怪（＃239）：电　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 大奶罐（＃241）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 幸福蛋（＃242）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 雷公（＃243）：电　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 班基拉斯（＃248）：岩石/恶　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 洛奇亚（＃249）：超能力/飞行　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 凤王（＃250）：火/飞行　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 蛇纹熊（＃263）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 蛇纹熊（＃263）：恶/一般　习得等级：yes
+- 直冲熊（＃264）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 直冲熊（＃264）：恶/一般　习得等级：yes
+- 懒人獭（＃287）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 过动猿（＃288）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 请假王（＃289）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 朝北鼻（＃299）：岩石　习得等级：yes；yes；yes；yes；yes；yes
+- 向尾喵（＃300）：一般　习得等级：yes；yes；yes；yes；yes
+- 优雅猫（＃301）：一般　习得等级：yes；yes；yes；yes；yes
+- 波士可多拉（＃306）：钢/岩石　习得等级：yes；yes；yes；yes；yes；yes
+- 落雷兽（＃309）：电　习得等级：yes；yes；yes；yes；yes；yes
+- 雷电兽（＃310）：电　习得等级：yes；yes；yes；yes；yes；yes
+- 正电拍拍（＃311）：电　习得等级：yes；yes；yes；yes；yes；yes
+- 负电拍拍（＃312）：电　习得等级：yes；yes；yes；yes；yes；yes
+- 电萤虫（＃313）：虫　习得等级：yes；yes；yes；yes；yes；yes
+- 甜甜萤（＃314）：虫　习得等级：yes；yes；yes；yes；yes；yes
+- 猫鼬斩（＃335）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 飘浮泡泡（＃351）：一般　习得等级：yes；yes；yes；yes；yes
+- 变隐龙（＃352）：一般　习得等级：yes；yes；yes；yes；yes
+- 怨影娃娃（＃353）：幽灵　习得等级：yes；yes；yes；yes；yes；yes
+- 诅咒娃娃（＃354）：幽灵　习得等级：yes；yes；yes；yes；yes；yes
+- 阿勃梭鲁（＃359）：恶　习得等级：yes；yes；yes；yes；yes；yes
+- 雷吉洛克（＃377）：岩石　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 雷吉艾斯（＃378）：冰　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 雷吉斯奇鲁（＃379）：钢　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 拉帝亚斯（＃380）：龙/超能力　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 拉帝欧斯（＃381）：龙/超能力　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 盖欧卡（＃382）：水　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 固拉多（＃383）：地面　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 烈空坐（＃384）：龙/飞行　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 基拉祈（＃385）：钢/超能力　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 代欧奇希斯（＃386）：超能力　习得等级：yes；yes；yes；yes；yes；yes
+- 大牙狸（＃399）：一般　习得等级：yes；yes；yes；yes
+- 大尾狸（＃400）：一般/水　习得等级：yes；yes；yes；yes
+- 小猫怪（＃403）：电　习得等级：yes；yes；yes；yes；yes；yes
+- 勒克猫（＃404）：电　习得等级：yes；yes；yes；yes；yes；yes
+- 伦琴猫（＃405）：电　习得等级：yes；yes；yes；yes；yes；yes
+- 头盖龙（＃408）：岩石　习得等级：yes；yes；yes；yes；yes
+- 战槌龙（＃409）：岩石　习得等级：yes；yes；yes；yes；yes
+- 盾甲龙（＃410）：岩石/钢　习得等级：yes；yes；yes；yes；yes
+- 护城龙（＃411）：岩石/钢　习得等级：yes；yes；yes；yes；yes
+- 帕奇利兹（＃417）：电　习得等级：yes；yes；yes；yes；yes
+- 双尾怪手（＃424）：一般　习得等级：yes；yes；yes；yes；yes
+- 飘飘球（＃425）：幽灵/飞行　习得等级：yes；yes；yes；yes；yes；yes
+- 随风球（＃426）：幽灵/飞行　习得等级：yes；yes；yes；yes；yes；yes
+- 长耳兔（＃428）：一般　习得等级：yes；yes；yes；yes；yes
+- 梦妖魔（＃429）：幽灵　习得等级：yes；yes；yes；yes；yes
+- 魅力喵（＃431）：一般　习得等级：yes；yes；yes；yes
+- 东施喵（＃432）：一般　习得等级：yes；yes；yes；yes
+- 魔尼尼（＃439）：超能力/妖精　习得等级：yes；yes；yes；yes；yes
+- 小卡比兽（＃446）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 自爆磁怪（＃462）：电/钢　习得等级：yes；yes；yes；yes；yes；yes
+- 大舌舔（＃463）：一般　习得等级：yes；yes；yes；yes；yes
+- 超甲狂犀（＃464）：地面/岩石　习得等级：yes；yes；yes；yes；yes；yes
+- 电击魔兽（＃466）：电　习得等级：yes；yes；yes；yes；yes；yes
+- 多边兽Ｚ（＃474）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 大朝北鼻（＃476）：岩石/钢　习得等级：yes；yes；yes；yes；yes
+- 雪妖女（＃478）：冰/幽灵　习得等级：yes；yes；yes；yes；yes；yes
+- 洛托姆（＃479）：电/幽灵　习得等级：yes；yes；yes；yes；yes；yes
+- 由克希（＃480）：超能力　习得等级：yes；yes；yes；yes；yes；yes
+- 艾姆利多（＃481）：超能力　习得等级：yes；yes；yes；yes；yes；yes
+- 亚克诺姆（＃482）：超能力　习得等级：yes；yes；yes；yes；yes；yes
+- 帝牙卢卡（＃483）：钢/龙　习得等级：yes；yes；yes；yes；yes；yes
+- 帕路奇亚（＃484）：水/龙　习得等级：yes；yes；yes；yes；yes；yes
+- 雷吉奇卡斯（＃486）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 骑拉帝纳（＃487）：幽灵/龙　习得等级：yes；yes；yes；yes；yes；yes
+- 克雷色利亚（＃488）：超能力　习得等级：yes
+- 达克莱伊（＃491）：恶　习得等级：yes；yes；yes；yes；yes
+- 阿尔宙斯（＃493）：一般　习得等级：yes；yes；yes；yes；yes
+- 比克提尼（＃494）：超能力/火　习得等级：yes；yes；yes；yes
+- 步哨鼠（＃505）：一般　习得等级：yes；yes；yes
+- 长毛狗（＃508）：一般　习得等级：yes；yes；yes；yes
+- 斑斑马（＃522）：电　习得等级：yes；yes；yes；yes
+- 雷电斑马（＃523）：电　习得等级：yes；yes；yes；yes
+- 差不多娃娃（＃531）：一般　习得等级：yes；yes；yes；yes
+- 奇诺栗鼠（＃573）：一般　习得等级：yes；yes；yes；yes；yes
+- 单卵细胞球（＃577）：超能力　习得等级：yes；yes；yes；yes；yes
+- 双卵细胞球（＃578）：超能力　习得等级：yes；yes；yes；yes；yes
+- 人造细胞卵（＃579）：超能力　习得等级：yes；yes；yes；yes；yes
+- 电飞鼠（＃587）：电/飞行　习得等级：yes；yes；yes；yes
+- 电电虫（＃0595）：虫/电　习得等级：yes
+- 电蜘蛛（＃596）：虫/电　习得等级：yes；yes；yes；yes；yes
+- 坚果哑铃（＃598）：草/钢　习得等级：yes；yes；yes；yes
+- 齿轮怪（＃601）：钢　习得等级：yes；yes；yes；yes
+- 麻麻鳗（＃603）：电　习得等级：yes；yes；yes；yes
+- 麻麻鳗鱼王（＃604）：电　习得等级：yes；yes；yes；yes
+- 泥巴鱼（＃618）：地面/电　习得等级：yes；yes；yes；yes
+- 雷电云（＃642）：电/飞行　习得等级：yes；yes；yes；yes；yes
+- 捷克罗姆（＃644）：龙/电　习得等级：yes；yes；yes；yes；yes
+- 美洛耶塔（＃648）：一般/超能力　习得等级：yes；yes；yes；yes
+- 盖诺赛克特（＃649）：虫/钢　习得等级：yes；yes；yes；yes
+- 芳香精（＃683）：妖精　习得等级：yes；yes；yes
+- 胖甜妮（＃685）：妖精　习得等级：yes
+- 毒藻龙（＃691）：毒/龙　习得等级：yes；yes；yes；yes
+- 伞电蜥（＃694）：电/一般　习得等级：yes；yes；yes
+- 光电伞蜥（＃695）：电/一般　习得等级：yes；yes；yes
+- 冰雪巨龙（＃699）：岩石/冰　习得等级：yes；yes；yes
+- 咚咚鼠（＃702）：电/妖精　习得等级：yes；yes；yes；yes
+- 黏美儿（＃705）：龙　习得等级：yes
+- 黏美儿（＃705）：钢/龙　习得等级：yes
+- 黏美龙（＃706）：龙　习得等级：yes；yes；yes；yes
+- 黏美龙（＃706）：钢/龙　习得等级：yes
+- 哲尔尼亚斯（＃716）：妖精　习得等级：yes；yes；yes
+- 虫电宝（＃0737）：虫/电　习得等级：yes
+- 锹农炮虫（＃738）：虫/电　习得等级：yes；yes；yes
+- 智挥猩（＃765）：一般/超能力　习得等级：yes；yes；yes
+- 托戈德玛尔（＃777）：电/钢　习得等级：yes；yes
+- 谜拟Ｑ（＃778）：幽灵/妖精　习得等级：yes；yes；yes
+- 老翁龙（＃780）：一般/龙　习得等级：yes；yes
+- 卡璞・鸣鸣（＃785）：电/妖精　习得等级：yes；yes
+- 卡璞・蝶蝶（＃786）：超能力/妖精　习得等级：yes；yes
+- 索尔迦雷欧（＃791）：超能力/钢　习得等级：yes；yes；yes
+- 露奈雅拉（＃792）：超能力/幽灵　习得等级：yes；yes；yes
+- 虚吾伊德（＃793）：岩石/毒　习得等级：yes；yes
+- 电束木（＃796）：电　习得等级：yes；yes
+- 捷拉奥拉（＃807）：电　习得等级：yes
+- 美录梅塔（＃809）：钢　习得等级：yes
+- 来电汪（＃835）：电　习得等级：yes
+- 逐电犬（＃836）：电　习得等级：yes
+- 颤弦蝾螈（＃849）：电/毒　习得等级：yes；yes
+- 颤弦蝾螈（＃849）：电/毒　习得等级：yes；yes
+- 堵攔熊（＃862）：惡/一般　习得等级：yes
+- 喵头目（＃863）：钢　习得等级：yes；yes
+- 踏冰人偶（＃866）：冰/超能力　习得等级：yes
+- 啪嚓海胆（＃871）：电　习得等级：yes；yes
+- 莫鲁贝可（＃877）：电/恶　习得等级：yes；yes
+- 雷鳥龍（＃880）：電/龍　习得等级：yes
+- 雷鳥海獸（＃881）：電/冰　习得等级：yes
+- 铝钢龙（＃884）：钢/龙　习得等级：yes；yes
+- 多龙奇（＃886）：龙/幽灵　习得等级：yes；yes
+- 多龙巴鲁托（＃887）：龙/幽灵　习得等级：yes；yes
+- 雷吉艾勒奇（＃894）：电　习得等级：yes；yes
+- 诡角鹿（＃899）：一般/超能力　习得等级：yes
+- 布拨（＃921）：电　习得等级：yes
+- 布土拨（＃922）：电/格斗　习得等级：yes
+- 巴布土拨（＃923）：电/格斗　习得等级：yes
+- 光蚪仔（＃938）：电　习得等级：yes
+- 电肚蛙（＃939）：电　习得等级：yes
+- 电海燕（＃940）：电/飞行　习得等级：yes
+- 大电海燕（＃941）：电/飞行　习得等级：yes
+- 弃世猴（＃979）：格斗/幽灵　习得等级：yes
+- 奇麒麟（＃981）：一般/超能力　习得等级：yes
+- 土龙节节（＃982）：一般　习得等级：yes
+- 吼叫尾（＃985）：妖精/超能力　习得等级：yes
+- 振翼发（＃987）：幽灵/妖精　习得等级：yes
+- 沙铁皮（＃989）：电/地面　习得等级：yes
+- 铁辙迹（＃990）：地面/钢　习得等级：yes
+- 铁臂膀（＃992）：格斗/电　习得等级：yes
+- 铁荆棘（＃995）：岩石/电　习得等级：yes
+- 赛富豪（＃1000）：钢/幽灵　习得等级：yes
+- 密勒顿（＃1008）：电/龙　习得等级：yes
+- 铝钢桥龙（＃1018）：钢/龙　习得等级：yes
+- 猛雷鼓（＃1021）：电/龙　习得等级：yes
+- 太乐巴戈斯（＃1024）：一般　习得等级：yes
+### 通过教授招式
+- 梦幻（＃151）：超能力
+- 1
+## 动画中
+### Pokémon Masters EX訓練家大集合特別動畫
+向对手劈下暴雷进行攻击。有时会让对手陷入麻痹状态。
+- 皮卡丘：向对手劈下暴雷进行攻击。
+- 阿齊的皮卡丘/Pokémon Masters EX訓練家大集合特別動畫/首次出现
+## 招式动画
+- 招式动画截图参见神奇宝贝百科原文。
+## 名字
+- 日语：かみなり（Kaminari）
+- 中文（游戏）：打雷
+- 简体中文：打雷
+- 繁体中文：打雷
+- 繁体中文：落雷
+- 繁体中文（香港）：打雷
+- 繁体中文（香港）：電力
+- 繁体中文（香港）：雷
+- 繁体中文（香港）：神鳴
+- 英语：Thunder
+- 法语：Fatal-Foudre
+- 德语：Donner
+- 意大利语：Tuono
+- es：Trueno
+- 韩语：번개（Beongae）
+## 細節
+- 在第四世代DP中，因为一个游戏漏洞，在天气为下雨时打雷有30%几率突破守住或看穿的保护，在之后的PT中被修复。
+## 参见
+- 其他类似的受天气影响的招式：
+- 暴风雪
+- 暴风

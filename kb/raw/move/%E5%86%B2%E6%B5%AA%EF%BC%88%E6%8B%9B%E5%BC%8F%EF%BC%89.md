@@ -1,0 +1,346 @@
+# 冲浪（招式）
+> 类别: move
+> 源: https://wiki.52poke.com/wiki/%E5%86%B2%E6%B5%AA%EF%BC%88%E6%8B%9B%E5%BC%8F%EF%BC%89
+
+## 基础信息
+- 属性：水
+- 分类：特殊
+- 威力：90
+- 命中：100
+- PP：15
+
+## 招式附加效果
+### 对战中
+可以击中处于水中状态的宝可梦。
+- 招式效果（威力翻倍）：目标处于水中状态
+一口导弹特性的古月鸟会叼来猎物。
+### 对战外
+可以在水上移动。
+第七世代及之后的大部分游戏不再能使用此效果。
+在晶灿钻石·明亮珍珠中，冲浪是宝可表的秘传招式之一，只能通过召唤野生的大尾狸使用，主角的宝可梦无法在对战外使用冲浪。
+## 招式说明
+- 太陽 月亮 究極之日 究極之月：利用大浪攻击自己周围所有的宝可梦。
+- Let's Go！皮卡丘 Let's Go！伊布：利用大浪攻击自己周围所有的宝可梦。
+- 劍 盾：利用大浪攻击自己周围所有的宝可梦。
+- 晶灿钻石 明亮珍珠：利用大浪攻击自己周围所有的宝可梦。是宝可表的秘传招式之一。
+- 传说 阿尔宙斯：利用大浪攻击自己周围所有的宝可梦。
+- 朱 紫：利用大浪攻击自己周围所有的宝可梦。
+- 传说 Z-A：利用大浪攻击周围所有的对象。
+- Champions：对水中状态的对手的 威力会变为2倍。
+## 招式变更
+### 第四世代
+- 作用范围：全部可以攻击到的对手宝可梦 → 除自身以外场上全部可以攻击到的宝可梦
+### 第六世代
+- 威力：95 → 90
+## 可以学会该招式的宝可梦
+### 通过等级提升
+- 可达鸭（＃054）：水
+- 哥达鸭（＃055）：水
+- 玛瑙水母（＃072）：水/毒　习得等级：40；40
+- 毒刺水母（＃073）：水/毒　习得等级：46；46
+- 呆呆兽（＃079）：水/超能力　习得等级：30；30
+- 呆呆兽（＃079）：超能力　习得等级：30；30
+- 呆壳兽（＃080）：水/超能力　习得等级：30；30
+- 呆壳兽（＃080）：毒/超能力　习得等级：30；30
+- 海星星（＃120）：水　习得等级：44
+- 宝石海星（＃121）：水/超能力
+- 拉普拉斯（＃131）：水/冰
+- 菊石兽（＃138）：岩石/水　习得等级：50
+- 多刺菊石兽（＃139）：岩石/水　习得等级：56
+- 呆呆王（＃199）：水/超能力　习得等级：30；30
+- 呆呆王（＃199）：毒/超能力　习得等级：30；30
+- 水君（＃245）：水　习得等级：54；54
+- 水跃鱼（＃258）：水　习得等级：30；30
+- 沼跃鱼（＃259）：水/地面
+- 巨沼怪（＃260）：水/地面　习得等级：回忆
+- 美纳斯（＃350）：水　习得等级：40；40
+- 海豹球（＃363）：冰/水　习得等级：40
+- 海魔狮（＃364）：冰/水　习得等级：46
+- 帝牙海狮（＃365）：冰/水　习得等级：46
+- 卡璞・鳍鳍（＃788）：水/妖精　习得等级：40
+- 冰砌鹅（＃875）：冰　习得等级：54；54
+### 通过招式學習器
+- 杰尼龟（＃007）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 卡咪龟（＃008）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 水箭龟（＃009）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 皮卡丘（＃025）：电　习得等级：yes；yes
+- 雷丘（＃026）：电　习得等级：yes；yes
+- 雷丘（＃026）：电/超能力　习得等级：yes；yes
+- 尼多后（＃031）：毒/地面　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 尼多王（＃034）：毒/地面　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 可达鸭（＃054）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 哥达鸭（＃055）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 蚊香蝌蚪（＃060）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 蚊香君（＃061）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 蚊香泳士（＃062）：水/格斗　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 玛瑙水母（＃072）：水/毒　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 毒刺水母（＃073）：水/毒　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 呆呆兽（＃079）：水/超能力　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 呆呆兽（＃079）：超能力　习得等级：yes；yes
+- 呆壳兽（＃080）：水/超能力　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 呆壳兽（＃080）：毒/超能力　习得等级：yes；yes
+- 小海狮（＃086）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 白海狮（＃087）：水/冰　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 大舌贝（＃090）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 刺甲贝（＃091）：水/冰　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 大钳蟹（＃098）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 巨钳蟹（＃099）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 大舌头（＃108）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 钻角犀兽（＃112）：地面/岩石　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 袋兽（＃115）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 墨海马（＃116）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 海刺龙（＃117）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 角金鱼（＃118）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 金鱼王（＃119）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 海星星（＃120）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 宝石海星（＃121）：水/超能力　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 肯泰罗（＃128）：一般　习得等级：no；yes；yes；yes；yes；yes；yes；yes；yes
+- 肯泰罗（＃128）：格斗　习得等级：yes
+- 肯泰罗（＃128）：格斗/水　习得等级：yes
+- 暴鲤龙（＃130）：水/飞行　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 拉普拉斯（＃131）：水/冰　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 水伊布（＃134）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 菊石兽（＃138）：岩石/水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 多刺菊石兽（＃139）：岩石/水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 化石盔（＃140）：岩石/水　习得等级：yes；no；yes；yes；yes；yes；yes；yes
+- 镰刀盔（＃141）：岩石/水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 卡比兽（＃143）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 迷你龙（＃147）：龙　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 哈克龙（＃148）：龙　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 快龙（＃149）：龙/飞行　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 梦幻（＃151）：超能力　习得等级：yes；yes；yes；yes；yes；yes；yes；yes；yes
+- 小锯鳄（＃158）：水　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 蓝鳄（＃159）：水　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 大力鳄（＃160）：水　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 尾立（＃161）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 大尾立（＃162）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 灯笼鱼（＃170）：水/电　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 电灯怪（＃171）：水/电　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 皮丘（＃172）：电　习得等级：yes；yes
+- 玛力露（＃183）：水/妖精　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 玛力露丽（＃184）：水/妖精　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 蚊香蛙皇（＃186）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 乌波（＃194）：水/地面　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 乌波（＃194）：毒/地面　习得等级：yes
+- 沼王（＃195）：水/地面　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 呆呆王（＃199）：水/超能力　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 呆呆王（＃199）：毒/超能力　习得等级：yes；yes
+- 千针鱼（＃211）：水/毒　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 千针鱼（＃211）：恶/毒　习得等级：yes
+- 狃拉（＃215）：恶/冰　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 太阳珊瑚（＃222）：水/岩石　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 太阳珊瑚（＃222）：幽灵　习得等级：yes
+- 铁炮鱼（＃223）：水　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 章鱼桶（＃224）：水　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 巨翅飞鱼（＃226）：水/飞行　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 刺龙王（＃230）：水/龙　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 大奶罐（＃241）：一般　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 水君（＃245）：水　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 班基拉斯（＃248）：岩石/恶　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 洛奇亚（＃249）：超能力/飞行　习得等级：yes；yes；yes；yes；yes；yes；yes；yes
+- 水跃鱼（＃258）：水　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 沼跃鱼（＃259）：水/地面　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 巨沼怪（＃260）：水/地面　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 蛇纹熊（＃263）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 蛇纹熊（＃263）：恶/一般　习得等级：yes
+- 直冲熊（＃264）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 直冲熊（＃264）：恶/一般　习得等级：yes
+- 莲叶童子（＃270）：水/草　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 莲帽小童（＃271）：水/草　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 乐天河童（＃272）：水/草　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 长翅鸥（＃278）：水/飞行　习得等级：yes
+- 大嘴鸥（＃279）：水/飞行　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 溜溜糖球（＃283）：虫/水　习得等级：yes
+- 雨翅蛾（＃284）：虫/飞行　习得等级：yes
+- 爆音怪（＃295）：一般　习得等级：no；yes；yes；yes；yes；yes
+- 幕下力士（＃296）：格斗　习得等级：yes；yes；yes；yes；yes；yes
+- 铁掌力士（＃297）：格斗　习得等级：yes；yes；yes；yes；yes；yes
+- 露力丽（＃298）：一般/妖精　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 波士可多拉（＃306）：钢/岩石　习得等级：yes；yes；yes；yes；yes；yes
+- 利牙鱼（＃318）：水/恶　习得等级：yes；yes；yes；yes；yes；yes
+- 巨牙鲨（＃319）：水/恶　习得等级：yes；yes；yes；yes；yes；yes
+- 吼吼鲸（＃320）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 吼鲸王（＃321）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 猫鼬斩（＃335）：一般　习得等级：yes
+- 泥泥鳅（＃339）：水/地面　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 鲶鱼王（＃340）：水/地面　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 龙虾小兵（＃341）：水　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 铁螯龙虾（＃342）：水/恶　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 丑丑鱼（＃349）：水　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 美纳斯（＃350）：水　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 海豹球（＃363）：冰/水　习得等级：yes；yes；yes；yes；yes；yes
+- 海魔狮（＃364）：冰/水　习得等级：yes；yes；yes；yes；yes；yes
+- 帝牙海狮（＃365）：冰/水　习得等级：yes；yes；yes；yes；yes；yes
+- 珍珠贝（＃366）：水　习得等级：yes；yes；yes；yes；yes
+- 猎斑鱼（＃367）：水　习得等级：yes；yes；yes；yes；yes
+- 樱花鱼（＃368）：水　习得等级：yes；yes；yes；yes；yes
+- 古空棘鱼（＃369）：水/岩石　习得等级：yes；yes；yes；yes；yes；yes
+- 爱心鱼（＃370）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 拉帝亚斯（＃380）：龙/超能力　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 拉帝欧斯（＃381）：龙/超能力　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 盖欧卡（＃382）：水　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 烈空坐（＃384）：龙/飞行　习得等级：yes；yes；yes；yes；yes；yes；yes
+- 波加曼（＃393）：水　习得等级：yes；yes；yes；yes；yes
+- 波皇子（＃394）：水　习得等级：yes；yes；yes；yes；yes
+- 帝王拿波（＃395）：水/钢　习得等级：yes；yes；yes；yes；yes
+- 大尾狸（＃400）：一般/水　习得等级：yes；yes；yes；yes
+- 战槌龙（＃409）：岩石　习得等级：yes；yes；yes；yes；yes
+- 泳圈鼬（＃418）：水　习得等级：yes；yes；yes；yes；yes
+- 浮潜鼬（＃419）：水　习得等级：yes；yes；yes；yes；yes
+- 无壳海兔（＃422）：水　习得等级：yes；yes；yes；yes；yes；yes
+- 海兔兽（＃423）：水/地面　习得等级：yes；yes；yes；yes；yes；yes
+- 烈咬陆鲨（＃445）：龙/地面　习得等级：yes；yes；yes；yes；yes；yes
+- 小卡比兽（＃446）：一般　习得等级：yes；yes；yes；yes；yes；yes
+- 荧光鱼（＃456）：水　习得等级：yes；yes；yes；yes；yes
+- 霓虹鱼（＃457）：水　习得等级：yes；yes；yes；yes；yes
+- 小球飞鱼（＃458）：水/飞行　习得等级：yes；yes；yes；yes；yes
+- 玛狃拉（＃461）：恶/冰　习得等级：yes；yes；yes；yes；yes；yes
+- 大舌舔（＃463）：一般　习得等级：yes；yes；yes；yes；yes
+- 超甲狂犀（＃464）：地面/岩石　习得等级：yes；yes；yes；yes；yes；yes
+- 帕路奇亚（＃484）：水/龙　习得等级：yes；yes；yes；yes；yes；yes
+- 霏欧纳（＃489）：水　习得等级：yes；yes；yes；yes；yes
+- 玛纳霏（＃490）：水　习得等级：yes；yes；yes；yes；yes
+- 阿尔宙斯（＃493）：一般　习得等级：yes；yes；yes；yes；yes
+- 水水獭（＃501）：水　习得等级：yes；yes；yes；yes
+- 双刃丸（＃502）：水　习得等级：yes；yes；yes；yes
+- 大劍鬼（＃503）：水　习得等级：yes；yes；yes；yes
+- 大劍鬼（＃503）：水/恶　习得等级：yes
+- 哈约克（＃507）：一般　习得等级：yes；yes；yes；yes
+- 长毛狗（＃508）：一般　习得等级：yes；yes；yes；yes
+- 冷水猴（＃515）：水　习得等级：yes；yes；yes
+- 冷水猿（＃516）：水　习得等级：yes；yes；yes
+- 差不多娃娃（＃531）：一般　习得等级：yes；yes；yes；yes
+- 圆蝌蚪（＃535）：水　习得等级：yes；yes；yes；yes
+- 蓝蟾蜍（＃536）：水/地面　习得等级：yes；yes；yes；yes
+- 蟾蜍王（＃537）：水/地面　习得等级：yes；yes；yes；yes
+- 野蛮鲈鱼（＃550）：水　习得等级：yes；yes；yes；yes；yes
+- 野蛮鲈鱼（＃550）：水　习得等级：yes
+- 原盖海龟（＃564）：水/岩石　习得等级：yes；yes；yes；yes
+- 肋骨海龟（＃565）：水/岩石　习得等级：yes；yes；yes；yes
+- 鸭宝宝（＃580）：水/飞行　习得等级：yes；yes；yes；yes
+- 舞天鹅（＃581）：水/飞行　习得等级：yes；yes；yes；yes
+- 轻飘飘（＃592）：水/幽灵　习得等级：yes；yes；yes；yes
+- 胖嘟嘟（＃593）：水/幽灵　习得等级：yes；yes；yes；yes
+- 保姆曼波（＃594）：水　习得等级：yes；yes；yes；yes
+- 牙牙（＃610）：龙　习得等级：yes
+- 斧牙龙（＃611）：龙　习得等级：yes
+- 双斧战龙（＃612）：龙　习得等级：yes；yes；yes；yes；yes
+- 喷嚏熊（＃613）：冰　习得等级：yes；yes；yes；yes；yes
+- 冻原熊（＃614）：冰　习得等级：yes；yes；yes；yes；yes
+- 泥巴鱼（＃618）：地面/电　习得等级：yes；yes；yes；yes
+- 泥巴鱼（＃618）：地面/钢　习得等级：yes
+- 赤面龙（＃621）：龙　习得等级：yes；yes；yes；yes
+- 爆炸头水牛（＃626）：一般　习得等级：yes；yes；yes；yes
+- 三首恶龙（＃635）：恶/龙　习得等级：yes；yes；yes；yes；yes
+- 凯路迪欧（＃647）：水/格斗　习得等级：yes；yes；yes；yes；yes
+- 呱呱泡蛙（＃656）：水　习得等级：yes；yes；yes
+- 呱头蛙（＃657）：水　习得等级：yes；yes；yes
+- 甲贺忍蛙（＃658）：水/恶　习得等级：yes；yes；yes
+- 掘掘兔（＃659）：一般　习得等级：yes；yes；yes
+- 掘地兔（＃660）：一般/地面　习得等级：yes；yes；yes
+- 坐骑小羊（＃672）：草　习得等级：yes；yes；yes
+- 坐骑山羊（＃673）：草　习得等级：yes；yes；yes
+- 顽皮熊猫（＃674）：格斗　习得等级：yes；yes；yes
+- 流氓熊猫（＃675）：格斗/恶　习得等级：yes；yes；yes
+- 多丽米亚（＃676）：一般　习得等级：yes；yes
+- 绵绵泡芙（＃684）：妖精　习得等级：yes；yes；yes
+- 胖甜妮（＃685）：妖精　习得等级：yes；yes；yes
+- 龟脚脚（＃688）：岩石/水　习得等级：yes；yes；yes
+- 龟足巨铠（＃689）：岩石/水　习得等级：yes；yes；yes
+- 垃垃藻（＃690）：毒/水　习得等级：yes；yes；yes；yes
+- 毒藻龙（＃691）：毒/龙　习得等级：yes；yes；yes；yes
+- 铁臂枪虾（＃692）：水　习得等级：yes；yes；yes；yes
+- 钢炮臂虾（＃693）：水　习得等级：yes；yes；yes；yes
+- 伞电蜥（＃694）：电/一般　习得等级：yes；yes；yes
+- 光电伞蜥（＃695）：电/一般　习得等级：yes；yes；yes
+- 黏美龙（＃706）：龙　习得等级：yes；yes
+- 黏美龙（＃706）：钢/龙　习得等级：yes
+- 冰宝（＃712）：冰　习得等级：yes；yes；yes
+- 冰岩怪（＃713）：冰　习得等级：yes；yes；yes；yes
+- 球球海獅（＃728）：水　习得等级：yes；yes；yes
+- 花漾海獅（＃729）：水　习得等级：yes；yes；yes
+- 西獅海壬（＃730）：水/妖精　习得等级：yes；yes；yes
+- 弱丁魚（＃746）：水　习得等级：yes；yes
+- 好壞星（＃747）：毒/水　习得等级：yes；yes；yes
+- 超壞星（＃748）：毒/水　习得等级：yes；yes；yes
+- 滴蛛（＃751）：水/蟲　习得等级：yes；yes；yes
+- 滴蛛霸（＃752）：水/蟲　习得等级：yes；yes；yes
+- 膽小蟲（＃767）：蟲/水　习得等级：yes；yes
+- 具甲武者（＃768）：蟲/水　习得等级：yes；yes
+- 銀伴戰獸（＃773）：一般　习得等级：yes；yes
+- 磨牙彩皮魚（＃779）：水/超能力　习得等级：yes；yes
+- 老翁龍（＃780）：一般/龍　习得等级：yes；yes
+- 破破舵輪（＃781）：幽靈/草　习得等级：yes；yes
+- 卡璞・鰭鰭（＃788）：水/妖精　习得等级：yes；yes
+- 泪眼蜥（＃816）：水　习得等级：yes；yes
+- 变涩蜥（＃817）：水　习得等级：yes；yes
+- 千面避役（＃818）：水　习得等级：yes；yes
+- 咬咬龟（＃833）：水　习得等级：yes；yes
+- 暴噬龟（＃834）：水/岩石　习得等级：yes；yes
+- 古月鸟（＃845）：飞行/水　习得等级：yes；yes
+- 刺梭鱼（＃846）：水　习得等级：yes
+- 戽斗尖梭（＃847）：水　习得等级：yes；yes
+- 八爪武师（＃853）：格斗　习得等级：yes
+- 堵拦熊（＃862）：恶/一般　习得等级：yes
+- 魔灵珊瑚（＃864）：幽灵　习得等级：yes
+- 啪嚓海胆（＃871）：电　习得等级：yes；yes
+- 冰砌鹅（＃875）：冰　习得等级：yes；yes
+- 雷鸟海兽（＃881）：电/冰　习得等级：yes
+- 鳃鱼龙（＃882）：水/龙　习得等级：yes
+- 鳃鱼海兽（＃883）：水/冰　习得等级：yes
+- 多龙奇（＃886）：龙/幽灵　习得等级：yes；yes
+- 多龙巴鲁托（＃887）：龙/幽灵　习得等级：yes；yes
+- 幽尾玄鱼（＃902）：水/幽灵　习得等级：yes
+- 万针鱼（＃904）：恶/毒　习得等级：yes
+- 润水鸭（＃912）：水　习得等级：yes
+- 涌跃鸭（＃913）：水　习得等级：yes
+- 狂欢浪舞鸭（＃914）：水/格斗　习得等级：yes
+- 海地鼠（＃960）：水　习得等级：yes
+- 三海地鼠（＃961）：水　习得等级：yes
+- 波普海豚（＃963）：水　习得等级：yes
+- 海豚侠（＃964）：水　习得等级：yes
+- 轻身鳕（＃976）：水/超能力　习得等级：yes
+- 吃吼霸（＃977）：水　习得等级：yes
+- 米立龙（＃978）：龙/水　习得等级：yes
+- 土王（＃980）：毒/地面　习得等级：yes
+- 波荡水（＃1009）：水/龙　习得等级：yes
+- 太乐巴戈斯（＃1024）：一般　习得等级：yes
+### 通过教授招式
+- 皮卡丘（＃025）：电
+- 梦幻（＃151）：超能力
+- 3
+### 通过特殊途径
+- 皮丘（＃172）：电　宝可梦盒子 红宝石＆蓝宝石 - 皮丘的蛋
+- 皮卡丘（＃025）：电　宝可计步器 - 黄色森林 宝可梦对战变革的神秘礼物
+- 玛瑙水母（＃072）：水/毒　湛蓝市 （当同行宝可梦只有一只且电脑里没有宝可梦时赠送）
+- 霏欧纳（＃489）：水　大家的宝可梦牧场与尤嘉莉交换
+- 皮卡丘（＃025）：电　慷待市（在四个巨翅飞鱼冲浪点取得最高分后）
+- 皮卡丘（＃025）：电　旷野地带新闻的超极巨化皮卡丘
+### 通过活动赠送
+- 皮卡丘（＃025）：电　COROCORO的皮卡丘 任天堂64的皮卡丘 任天堂力量的皮卡丘
+- 皮卡丘（＃025）：电　宝可梦中心开业的皮卡丘
+- 皮卡丘（＃025）：电　宝可梦卡牌世锦赛的皮卡丘 生日的皮卡丘
+- 皮卡丘（＃025）：电　横滨港未来的皮卡丘 宝可梦中心网店的皮卡丘
+## 招式动画
+- 招式动画截图参见神奇宝贝百科原文。
+## 名字
+- 日语：なみのり（Naminori）
+- 中文（游戏）：衝浪
+- 简体中文：冲浪
+- 繁体中文：衝浪
+- 繁体中文：乘風破浪
+- 繁体中文：洪水
+- 繁体中文（香港）：滑浪
+- 英语：Surf
+- 法语：Surf
+- 德语：Surfer
+- es：Surf
+- 意大利语：Surf
+- 韩语：파도타기
+## 細節
+*从太阳·月亮起冲浪取消了在对战外的功能，其对战外的功能在不同的版本被宝可骑行中的“拉普拉斯游泳”和“巨牙鲨喷射”、秘术“水上漂”等代替。
+## 参见
+*其他类似招式：
+- 落英缤纷
+*冲浪皮卡丘
+- 滔滔冲浪

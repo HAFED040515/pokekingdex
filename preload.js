@@ -1,6 +1,7 @@
 // 通过 contextBridge 向渲染进程暴露安全接口：
 //  - dexAPI：图鉴数据持久化（沿用原项目）
 //  - kingAPI：天王策略邀请码在线更新与缓存读写（主进程抓取，渲染层做进度监听）
+//  - kbAPI：宝可梦知识库（52poke-kb 移植：问答/检索/图谱/文档）
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('dexAPI', {
@@ -41,4 +42,16 @@ contextBridge.exposeInMainWorld('kingAPI', {
     ipcRenderer.on('king:done', listener);
     return () => ipcRenderer.removeListener('king:done', listener);
   }
+});
+
+// 知识库 API（52poke-kb 移植）
+contextBridge.exposeInMainWorld('kbAPI', {
+  qa(q) { return ipcRenderer.invoke('kb:qa', q); },
+  search(q, topK) { return ipcRenderer.invoke('kb:search', q, topK); },
+  extSearch(q, limit) { return ipcRenderer.invoke('kb:ext-search', q, limit); },
+  stats() { return ipcRenderer.invoke('kb:stats'); },
+  graph() { return ipcRenderer.invoke('kb:graph'); },
+  doc(uid) { return ipcRenderer.invoke('kb:doc', uid); },
+  typeView(name) { return ipcRenderer.invoke('kb:typeview', name); },
+  openExternal(url) { return ipcRenderer.invoke('kb:open-external', url); }
 });

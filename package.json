@@ -32,6 +32,8 @@
       "king-data.js",
       "king-npcs.json",
       "king-img-map.json",
+      "kb.js",
+      "kb/**/*",
       "images/**/*",
       "manifest.json",
       "sw.js"
@@ -40,6 +42,7 @@
     "electronDist": "node_modules/electron/dist",
     "electronVersion": "31.7.7",
     "win": {
+      "signAndEditExecutable": false,
       "target": [
         {
           "target": "nsis",

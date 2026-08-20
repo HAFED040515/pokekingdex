@@ -452,9 +452,14 @@ function switchView(view) {
   document.querySelectorAll('.side-link').forEach((link) => link.classList.toggle('active', link.dataset.view === view));
   $('#mainView').classList.toggle('hidden', view !== 'main');
   $('#kingView').classList.toggle('hidden', view !== 'king');
+  $('#kbView').classList.toggle('hidden', view !== 'kb');
   if (view === 'king' && !kingRendered) {
     kingRendered = true;
     renderKing();
+  }
+  if (view === 'kb' && !kbRendered) {
+    kbRendered = true;
+    initKb();
   }
 }
 
@@ -1001,6 +1006,1234 @@ async function initKing() {
 }
 
 $('#kingNextBtn').onclick = kingNext;
+
+// ===================== 知识库模块（52poke-kb 移植） =====================
+let kbRendered = false;
+let kbQaBusy = false;
+let kbSearchBusy = false;
+// ---- 知识图谱 · 原版全量引擎状态 ----
+let kbGraphData = null;      // 全量图谱 {nodes, edges, stats}
+let kg = null;               // {nodes, edges, adj:[[[v,rel],...]], deg:[]}
+let kgPos = [];              // 节点世界坐标 [[x,y],...]
+let kgHome = [];             // 分区布局锚点
+let kgView = { x: 0, y: 0, k: 1 };   // 视口(原版: 屏幕=(世界+view)*k + W/2)
+let kgPick = -1, kgHover = -1;       // 选中 / 悬停节点
+let kgDown = null, kgMoved = 0;      // 拖拽状态
+let kgMode = 'part';         // part 全量分区 / sub 聚焦子图 / force 力导 / 3d 球面
+let kgSubSet = null, kgSubDepth = 1; // 聚焦子图集合与深度
+let kgFilterNode = new Set(), kgFilterRel = new Set();  // 分类/关系过滤
+let kgFilterVer = 0;         // 过滤版本(聚合簇缓存失效键)
+let kgDegCut = 1;            // 度数裁剪
+let kgLofi = false, kgRaf = false, kgLoT = null;        // 低画质 + 重绘节流
+let kgFitInit = false;              // 首次进入图谱页时按真实画布重新适配
+let kgTouched = false;              // 用户手动拖拽/缩放/定位后不再自动适配
+let kgClusters = null, kgClsHover = -1;                 // 低缩放聚合
+let kgClustK = 0, kgClustVer = 0;   // 聚合簇缓存键: 缩放 / 过滤版本
+let kgRelCount = {}, kgCatCount = {};   // 关系/分类统计(筛选栏+图例)
+let kgOrder = null;          // 节点Y序缓存(布局重建后失效, 平移缩放不变)
+let kgAnchored = new Set(), kgDragNode = -1;           // 力导: 锚定集合 / 正在拖拽的节点
+let kgForceWorker = null, kgForceReq = 0;              // 力导后台 Worker
+let kgP3 = [], kgCam = { rx: -0.55, ry: 0.45, dist: 1150 };  // 3D 球面视图
+let kgImgCache = {};         // 宝可梦头像缓存
+let kgImgSpr = {};           // 圆形头像精灵缓存(裁剪一次, 之后纯 drawImage)
+
+// markdown 轻渲染（先转义，杜绝注入）
+function kbMd(text) {
+  return String(text == null ? '' : text)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>');
+}
+function kbPara(text) {
+  const lines = String(text == null ? '' : text).replace(/\r/g, '').split('\n');
+  const out = [];
+  let inList = false, inCode = false, codeBuf = [];
+  for (const ln of lines) {
+    const s = ln.trim();
+    if (/^```/.test(s)) {
+      if (inCode) { out.push('<pre>' + esc(codeBuf.join('\n')) + '</pre>'); codeBuf = []; inCode = false; }
+      else inCode = true;
+      continue;
+    }
+    if (inCode) { codeBuf.push(ln); continue; }
+    if (!s) { if (inList) { out.push('</ul>'); inList = false; } continue; }
+    if (/^###\s+/.test(s)) { if (inList) { out.push('</ul>'); inList = false; } out.push('<h4>' + kbMd(s.replace(/^###\s*/, '')) + '</h4>'); }
+    else if (/^##\s+/.test(s)) { if (inList) { out.push('</ul>'); inList = false; } out.push('<h3>' + kbMd(s.replace(/^##\s*/, '')) + '</h3>'); }
+    else if (/^#\s+/.test(s)) { if (inList) { out.push('</ul>'); inList = false; } out.push('<h2>' + kbMd(s.replace(/^#\s*/, '')) + '</h2>'); }
+    else if (/^[-*•]\s+/.test(s)) { if (!inList) { out.push('<ul>'); inList = true; } out.push('<li>' + kbMd(s.replace(/^[-*•]\s+/, '')) + '</li>'); }
+    else if (/^\s*\d+[.、)]\s+/.test(s)) { if (inList) { out.push('</ul>'); inList = false; } out.push('<p class="kb-num">' + kbMd(s) + '</p>'); }
+    else { if (inList) { out.push('</ul>'); inList = false; } out.push('<p>' + kbMd(s) + '</p>'); }
+  }
+  if (inList) out.push('</ul>');
+  if (inCode) out.push('<pre>' + esc(codeBuf.join('\n')) + '</pre>');
+  return out.join('\n');
+}
+// 文档图片相对路径 → 知识库目录
+function kbFixImg(html) {
+  return String(html || '').replace(/src="img\//g, 'src="kb/img/').replace(/src='img\//g, "src='kb/img/");
+}
+
+async function initKb() {
+  if (!window.kbAPI) {
+    $('#kbViewTitle').textContent = '宝可梦知识库（仅桌面版可用）';
+    $('#kbStats').textContent = '需在桌面版中使用';
+    return;
+  }
+  try {
+    const st = await window.kbAPI.stats();
+    if (st && st.ok && st.graph) {
+      $('#kbStats').innerHTML = '<b>' + st.docs + '</b> 篇文档 · <b>' + st.chunks + '</b> 个片段 · 图谱 <b>' + st.graph.nodes + '</b> 节点 / <b>' + st.graph.edges + '</b> 边';
+    }
+    kbGraphData = await window.kbAPI.graph();
+  } catch (err) { $('#kbStats').textContent = '知识库加载失败'; }
+  if (kbGraphData && kbGraphData.nodes) kgSetup();
+}
+
+function switchKbTab(tab) {
+  document.querySelectorAll('.kb-tab').forEach((b) => b.classList.toggle('active', b.dataset.kbtab === tab));
+  $('#kbQaPanel').classList.toggle('hidden', tab !== 'qa');
+  $('#kbSearchPanel').classList.toggle('hidden', tab !== 'search');
+  $('#kbGraphPanel').classList.toggle('hidden', tab !== 'graph');
+  // 知识图谱 tab：独立全屏页（覆盖整个应用外壳）
+  const gp = $('#kbGraphPanel');
+  gp.classList.toggle('kb-fullscreen', tab === 'graph');
+  document.body.classList.toggle('kb-graph-show', tab === 'graph');
+  if (tab === 'graph') requestAnimationFrame(() => { if (!kg) kgSetup(); else { if (!kgTouched) kgFitAll(); kbRedraw(); } });
+}
+
+// ---- 问答（原版聊天流：气泡 + 打字机 + [n] 引用 + 来源折叠 + 内嵌子图）----
+const KB_SG_COLOR = { pokemon: '#ffd166', move: '#6fb2ff', ability: '#24b47e', item: '#c792ea', place: '#f78fb3', type: '#e56b6f', theme: '#9ad0ec' };
+const KB_SG_REL = { 属性: '#ff9f43', 特性: '#24b47e', 进化: '#ffd166', 相关: '#6fb2ff', 树果属性: '#c792ea' };
+
+function kbAddMsg(role, html, cls) {
+  const chat = $('#kbQaChat');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  div.innerHTML = '<div class="avatar">' + (role === 'user' ? '我' : '寶') + '</div><div class="bubble ' + (cls || '') + '">' + html + '</div>';
+  chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
+  return div;
+}
+
+function kbSourceHTML(src) {
+  if (!src || !src.length) return '';
+  const items = src.map((s, i) => {
+    const tag = s.local ? ' <b class="loc">本地</b>' : ' <span class="ext">百科</span>';
+    const id = 'id="src-' + (i + 1) + '"';
+    const attrs = s.local
+      ? id + ' data-uid="' + esc(s.uid || s.doc || '') + '"'
+      : id + ' href="' + esc(s.url || '#') + '" target="_blank" rel="noopener"';
+    return '<a ' + attrs + '>[' + (i + 1) + '] ' + esc(s.title) + (s.sec ? ' · ' + esc(s.sec) : '') + ' (' + esc(s.cat) + ')' + tag + '</a>';
+  }).join('');
+  const allExt = src.every((s) => !s.local);
+  const warn = allExt
+    ? '<div class="extwarn">⚠ 本地知识库暂无相关内容，以下为在线搜索结果 —— 点击链接可跳转到神奇宝贝百科查看（外链需要联网）</div>'
+    : '';
+  return warn + '<details class="sources"><summary>来源 · ' + src.length + ' 条（本地优先 · 在线兜底）</summary>' + items + '</details>';
+}
+
+const KB_NRX = /\[(\d{1,2})\]/g;
+function kbAnswerHTML(txt, src) {
+  const nset = (src || []).map((_, i) => String(i + 1));
+  let s = esc(txt)
+    .replace(/\*\*(.+?)\*\*/g, (m, t) => '<strong>' + t + '</strong>')   // **粗体**
+    .replace(/\*([^*]+)\*/g, (m, t) => '<i>' + t + '</i>')               // 成对单星号 -> 斜体
+    .replace(/\*/g, '');                                                  // 残留 * 移除
+  s = s.replace(/(https?:\/\/[^\s<>，。；！？、（）“”’『』、）】]+)/g, (u) => '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>');
+  s = s.replace(/\n/g, '<br>').replace(KB_NRX, (m, n) => (nset.includes(n) ? '<a class="cite" data-n="' + n + '">[' + n + ']</a>' : m));
+  return s;
+}
+function kbSleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+async function kbTypeAnswer(el, text) {
+  if (!text) { el.textContent = ''; return; }
+  if (text.length <= 40) { el.textContent = text; return; }
+  const step = Math.max(2, Math.round(text.length / 80));   // 约 80 tick 内打完
+  let i = 0;
+  while (i < text.length) {
+    el.textContent = text.slice(0, i);
+    el.style.cursor = '▍';
+    i += step;
+    await kbSleep(14);
+  }
+  el.textContent = text;
+  el.style.cursor = '';
+}
+function kbSubgraphHTML(g) {
+  if (!g || !g.nodes || !g.nodes.length) return '';
+  return '<div class="subgraph"><div class="sgtitle">✨ 相关知识图谱（' + g.nodes.length + ' 节点 · ' + g.edges.length + ' 关系）</div>' +
+    '<canvas></canvas><div class="sghint">拖拽移动 · 滚轮缩放 · 点击节点打开 · 绿环=本地知识库 · 灰点=百科外链</div></div>';
+}
+function kbRunSubgraph(canvas, g) {
+  const N = g.nodes.length, ED = g.edges;
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  const ctx = canvas.getContext('2d');
+  const pos = new Float32Array(N * 2);
+  const seeds = [], others = [];
+  g.nodes.forEach((n, i) => (n.seed ? seeds : others).push(i));
+  const singleSeed = (seeds.length === 1);
+  const R_in = 0.52, R_out = 1.08;
+  const place = (arr, R) => {
+    arr.forEach((i, k) => {
+      const a = -Math.PI / 2 + (k + 0.5) * 6.283 / arr.length;
+      pos[i * 2] = Math.cos(a) * R; pos[i * 2 + 1] = Math.sin(a) * R;
+    });
+  };
+  if (singleSeed) { pos[seeds[0] * 2] = 0; pos[seeds[0] * 2 + 1] = 0; }
+  else if (seeds.length) place(seeds, R_in);
+  place(others, R_out);
+  for (let it = 0; it < 70; it++) {
+    for (let i = 0; i < N; i++) {
+      let fx = 0, fy = 0;
+      for (let j = 0; j < N; j++) {
+        if (i === j) continue;
+        const dx = pos[i * 2] - pos[j * 2], dy = pos[i * 2 + 1] - pos[j * 2 + 1];
+        const d = Math.hypot(dx, dy) || 0.001;
+        if (d < 0.34) { const f = (0.34 - d) / d * 0.22; fx += dx * f; fy += dy * f; }
+      }
+      pos[i * 2] += fx; pos[i * 2 + 1] += fy;
+    }
+  }
+  const ringR = (i) => {
+    if (singleSeed && i === seeds[0]) return 0;
+    return g.nodes[i].seed ? R_in : R_out;
+  };
+  for (let i = 0; i < N; i++) {
+    const d = Math.hypot(pos[i * 2], pos[i * 2 + 1]) || 0.0001;
+    pos[i * 2] = pos[i * 2] / d * ringR(i); pos[i * 2 + 1] = pos[i * 2 + 1] / d * ringR(i);
+  }
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  for (let i = 0; i < N; i++) {
+    minX = Math.min(minX, pos[i * 2]); maxX = Math.max(maxX, pos[i * 2]);
+    minY = Math.min(minY, pos[i * 2 + 1]); maxY = Math.max(maxY, pos[i * 2 + 1]);
+  }
+  const sc = Math.min(W / ((maxX - minX) || 1), H / ((maxY - minY) || 1)) * (N > 4 ? 0.9 : 1.2);
+  const cxr = (maxX + minX) / 2, cyr = (maxY + minY) / 2;
+  const baseX = (i) => pos[i * 2] - cxr, baseY = (i) => pos[i * 2 + 1] - cyr;
+  const t = { x: 0, y: 0, k: 1 };
+  const X = (i) => baseX(i) * sc * t.k + W / 2 + t.x;
+  const Y = (i) => baseY(i) * sc * t.k + H / 2 + t.y;
+  const K = Math.min(W, H) / Math.min(9, 1 + Math.sqrt(N)) * 0.9;
+  const rNode = Math.max(6, Math.min(13, K / 3));
+  const rImg = Math.max(10, Math.min(28, Math.round(rNode * 2)));
+  const imgCache = {};
+  const drawImg = (im, x, y, r) => {
+    ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.clip();
+    ctx.drawImage(im, x - r, y - r, r * 2, r * 2); ctx.restore();
+  };
+  const render = () => {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    for (const e of ED) {
+      ctx.beginPath(); ctx.moveTo(X(e.s), Y(e.s)); ctx.lineTo(X(e.t), Y(e.t));
+      ctx.strokeStyle = KB_SG_REL[e.rel] || 'rgba(150,170,210,.45)';
+      ctx.lineWidth = e.rel === '进化' ? 1.6 : 1; ctx.globalAlpha = 0.5; ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    for (let i = 0; i < N; i++) {
+      const x = X(i), y = Y(i), n = g.nodes[i];
+      ctx.beginPath(); ctx.arc(x, y, rNode, 0, 6.29);
+      ctx.fillStyle = KB_SG_COLOR[n.cat] || '#9aa7bd';
+      ctx.globalAlpha = n.seed ? 1 : 0.45; ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = n.local ? 2.5 : 1; ctx.strokeStyle = n.local ? '#22c55e' : 'rgba(255,255,255,.35)';
+      if (!n.local) ctx.setLineDash([3, 3]);
+      ctx.stroke(); ctx.setLineDash([]);
+      if (n.local) {
+        ctx.beginPath(); ctx.arc(x, y, rNode + 3, 0, 6.29);
+        ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(34,197,94,.45)'; ctx.stroke();
+      }
+      if (n.cat === 'pokemon' && n.image) {
+        const src = 'kb/' + String(n.image).replace(/^kb\//, '');
+        const im = imgCache[src] || (imgCache[src] = new Image());
+        if (!('_loaded_hooked' in im)) { im._loaded_hooked = 1; im.onload = () => { render(); }; im.src = src; }
+        if (im.complete && im.naturalWidth > 0) drawImg(im, x, y, rImg);
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.font = (n.cat === 'type' ? 'bold ' : '') + '10px sans-serif';
+        ctx.textAlign = 'center'; ctx.fillText(n.name.slice(0, 2), x, y + 3.5); ctx.textAlign = 'left';
+      }
+    }
+  };
+  render();
+  // 交互: 拖拽平移 / 滚轮缩放 / 点击节点打开（本地文档走 openKbDoc，外链走系统浏览器）
+  let drag = null;
+  canvas.onpointerdown = (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.classList.add('dragging'); };
+  canvas.onpointermove = (e) => {
+    if (!drag) return;
+    t.x += e.clientX - drag.x; t.y += e.clientY - drag.y;
+    drag = { x: e.clientX, y: e.clientY }; render();
+  };
+  canvas.onpointerup = () => { drag = null; canvas.classList.remove('dragging'); };
+  canvas.onpointerleave = () => { drag = null; canvas.classList.remove('dragging'); };
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    const f = e.deltaY < 0 ? 1.12 : 0.89;
+    const rc = canvas.getBoundingClientRect();
+    const mx = e.clientX - rc.left, my = e.clientY - rc.top;
+    const wx = (mx - t.x - W / 2) / t.k, wy = (my - t.y - H / 2) / t.k;
+    t.k *= f;
+    t.x = mx - wx * t.k - W / 2; t.y = my - wy * t.k - H / 2;
+    render();
+  };
+  canvas.onclick = (e) => {
+    if (drag) return;
+    const rc = canvas.getBoundingClientRect();
+    const mx = e.clientX - rc.left, my = e.clientY - rc.top;
+    for (let i = 0; i < N; i++) {
+      if (Math.hypot(mx - X(i), my - Y(i)) <= ((g.nodes[i].image ? rImg : rNode) + 4)) {
+        const u = g.nodes[i].url || '';
+        if (u.indexOf('doc?uid=') === 0) {
+          let uid = u.split('uid=')[1] || '';
+          try { uid = decodeURIComponent(uid); } catch (err) { /* keep */ }
+          openKbDoc(uid);
+        } else if (u.indexOf('typeview?name=') === 0) {
+          let nm = u.split('name=')[1] || '';
+          try { nm = decodeURIComponent(nm); } catch (err) { /* keep */ }
+          switchKbTab('graph');
+          kbLocate(nm);
+        } else if (/^https?:\/\//.test(u)) {
+          if (window.kbAPI && window.kbAPI.openExternal) window.kbAPI.openExternal(u);
+          else window.open(u, '_blank');
+        }
+        break;
+      }
+    }
+  };
+}
+async function kbAsk() {
+  const q = $('#kbQaInput').value.trim();
+  if (!q || kbQaBusy) return;
+  kbQaBusy = true;
+  $('#kbQaBtn').disabled = true;
+  $('#kbQaInput').value = '';
+  kbAddMsg('user', esc(q));
+  const typing = kbAddMsg('bot', '正在检索本地知识库并生成回答…', 'typing');
+  try {
+    const r = await window.kbAPI.qa(q);
+    const bubble = typing.querySelector('.bubble');
+    bubble.classList.remove('typing');
+    bubble.innerHTML = '';
+    const ansText = r.answer || '本地知识库与在线百科均未找到相关内容，可换个更准确的关键词；\n或直接在神奇宝贝百科中搜索：' +
+      'https://wiki.52poke.com/index.php?search=' + encodeURIComponent(q);
+    const ansDiv = document.createElement('div');
+    ansDiv.className = 'ans';
+    bubble.appendChild(ansDiv);
+    await kbTypeAnswer(ansDiv, ansText);
+    ansDiv.innerHTML = kbAnswerHTML(ansText, r.sources || []);
+    const frag = document.createElement('div');
+    frag.innerHTML = kbSourceHTML(r.sources || []) + kbSubgraphHTML(r.graph);
+    bubble.appendChild(frag);
+    const cvs = frag.querySelector('.subgraph canvas');
+    if (cvs) requestAnimationFrame(() => kbRunSubgraph(cvs, r.graph));
+    typing.scrollIntoView({ behavior: 'smooth' });
+  } catch (err) {
+    typing.querySelector('.bubble').innerHTML = '请求失败：' + esc((err && err.message) || err);
+  }
+  kbQaBusy = false;
+  $('#kbQaBtn').disabled = false;
+}
+
+// ---- 检索与文档详情 ----
+async function kbSearch() {
+  const q = $('#kbSearchInput').value.trim();
+  if (!q || kbSearchBusy) return;
+  kbSearchBusy = true;
+  $('#kbSearchBtn').disabled = true;
+  $('#kbDocBox').classList.add('hidden');
+  $('#kbSearchResult').classList.remove('hidden');
+  $('#kbSearchResult').innerHTML = '<div class="kb-loading"><span></span> 搜索中…</div>';
+  try {
+    const hits = await window.kbAPI.search(q, 12);
+    const box = $('#kbSearchResult');
+    if (!hits.length) { box.innerHTML = '<div class="kb-error">没有找到相关条目，试试别的关键词</div>'; return; }
+    box.innerHTML = '<div class="kb-src-title">共 ' + hits.length + ' 条命中（点击卡片查看文档）</div><div class="kb-grid">' + hits.map((h, i) => {
+      const typeTag = (h.meta && h.meta.types && h.meta.types.length) ? '<span class="kb-card-types">' + esc(h.meta.types.join('/')) + '</span>' : '';
+      return '<button class="kb-card" data-uid="' + esc(h.doc) + '"><div class="kb-card-top"><b>#' + (i + 1) + '</b>' + typeTag + '<span class="kb-card-cat">' + esc(h.cat || '') + '</span></div><div class="kb-card-title">' + esc(h.title) + '</div><div class="kb-card-sec">' + esc(h.sec || '') + '</div><div class="kb-card-sn">' + esc(h.snippet || '') + '</div><div class="kb-card-score">相关度 ' + h.score + '</div></button>';
+    }).join('') + '</div>';
+    box.querySelectorAll('.kb-card').forEach((el) => { el.onclick = () => openKbDoc(el.dataset.uid); });
+  } catch (err) {
+    $('#kbSearchResult').innerHTML = '<div class="kb-error">搜索失败：' + esc((err && err.message) || err) + '</div>';
+  }
+  kbSearchBusy = false;
+  $('#kbSearchBtn').disabled = false;
+}
+function kbDocBack() {
+  $('#kbDocBox').classList.add('hidden');
+  $('#kbSearchResult').classList.remove('hidden');
+}
+async function openKbDoc(uid) {
+  if (!window.kbAPI) return;
+  // 文档面板位于「检索」tab：其他 tab 触发时自动切换到检索视图
+  if ($('#kbSearchPanel') && $('#kbSearchPanel').classList.contains('hidden')) switchKbTab('search');
+  $('#kbSearchResult').classList.add('hidden');
+  const box = $('#kbDocBox');
+  box.classList.remove('hidden');
+  $('#kbDocBody').innerHTML = '<div class="kb-loading"><span></span> 加载文档…</div>';
+  let d;
+  try { d = await window.kbAPI.doc(uid); } catch (err) { d = null; }
+  if (!d) { $('#kbDocBody').innerHTML = '<div class="kb-error">未找到该文档：' + esc(uid) + '</div>'; return; }
+  let html = '<div class="kb-doc-head"><span class="kb-doc-cat">' + esc(d.catCn || '') + '</span><h2>' + esc(d.title) + '</h2>' + (d.tags && d.tags.length ? '<div class="kb-doc-tags">' + d.tags.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>' : '') + '</div>';
+  html += kbFixImg(d.imgHtml || '');
+  html += d.statHtml || '';
+  html += '<div class="kb-doc-body">' + (d.bodyHtml || '<p>（无正文）</p>') + '</div>';
+  if (d.url) html += '<p class="kb-doc-src">原文：' + esc(d.url) + '</p>';
+  $('#kbDocBody').innerHTML = html;
+  $('#kbDocBody').querySelectorAll('a[href]').forEach((a) => {
+    const href = a.getAttribute('href') || '';
+    a.onclick = (e) => {
+      e.preventDefault();
+      if (/^doc\?uid=/.test(href)) {
+        let uid = href.split('uid=')[1] || '';
+        try { uid = decodeURIComponent(uid); } catch (err) { /* keep */ }
+        openKbDoc(uid);
+      } else if (/^https?:/.test(href)) {
+        if (window.kbAPI && window.kbAPI.openExternal) window.kbAPI.openExternal(href);
+        else window.open(href);
+      }
+    };
+  });
+}
+
+// ---- 知识图谱 · 原版全量引擎（分区布局，全部节点一次显示） ----
+const KG_CAT_CN = { pokemon: '宝可梦', move: '招式', ability: '特性', item: '道具', place: '地点', type: '属性', theme: '主题' };
+const KG_CAT_COLOR = { type: '#f87171', pokemon: '#60a5fa', move: '#4ade80', ability: '#fb923c', item: '#c084fc', place: '#facc15' };
+const KG_REL_COLOR = { 属性: 'rgba(248,113,113,.65)', 特性: 'rgba(251,146,60,.65)', 招式: 'rgba(74,222,128,.65)', 进化: 'rgba(96,165,250,.75)', 树果属性: 'rgba(74,222,128,.65)', 相关: 'rgba(150,170,210,.55)' };
+const KG_TYPE_COLOR = { '一般': '#a8a878', '火': '#f08030', '水': '#6890f0', '电': '#f8d030', '草': '#78c850', '冰': '#98d8d8', '格斗': '#c03028', '毒': '#a040a0', '地面': '#e0c068', '飞行': '#a890f0', '超能力': '#f85888', '虫': '#a8b820', '岩石': '#b8a038', '幽灵': '#705898', '龙': '#7038f8', '恶': '#705848', '钢': '#b8b8d0', '妖精': '#ee99ac' };
+const KG_TYPE_NAMES = ['一般', '火', '水', '电', '草', '冰', '格斗', '毒', '地面', '飞行', '超能力', '虫', '岩石', '幽灵', '龙', '恶', '钢', '妖精'];
+function kgIsType(n) { return n.cat === 'type'; }
+function kgMainType(n) { const t = (n.info && n.info['类型']) || []; const v = Array.isArray(t) ? t[0] : t; return v && KG_TYPE_COLOR[v] ? v : null; }
+function kgNodeColor(n) { if (kgIsType(n)) return KG_TYPE_COLOR[n.name] || KG_CAT_COLOR.type; const mt = kgMainType(n); if (mt) return KG_TYPE_COLOR[mt]; return KG_CAT_COLOR[n.cat] || '#9aa7bd'; }
+function kgNodeR(i) { const d = kg.deg[i] || 0; return kgIsType(kg.nodes[i]) ? 12 : Math.max(3, Math.min(9, 4 + Math.log2(d + 1))); }
+// 通用弧形打包: 在扇形内按同心环放置 count 个点
+function ringPlacement(count, a0, aspan, rmin, rmax) {
+  const res = []; const spacing = 34; let r = rmin;
+  while (res.length < count && r <= rmax) {
+    const arc = Math.max(8, aspan * r);
+    const per = Math.max(1, Math.floor(arc / spacing));
+    const here = Math.min(per, count - res.length);
+    for (let j = 0; j < here; j++) res.push([a0 + aspan * ((j + 0.5) / per), r]);
+    r += spacing * 0.95;
+  }
+  let guard = 0;
+  while (res.length < count && guard++ < count * 2) res.push([a0 + Math.random() * aspan, rmin + Math.random() * (rmax - rmin)]);
+  return res;
+}
+function kgAssignHome() {
+  const groups = {};
+  kg.nodes.forEach((n, i) => { const k = n.cat + (kgMainType(n) ? (':' + kgMainType(n)) : ''); (groups[k] = groups[k] || []).push(i); });
+  // 1) 类型节点: 中央双环错开半格, 中心留白
+  const typeIds = groups['type'] || [];
+  if (typeIds.length) {
+    const half = Math.ceil(typeIds.length / 2);
+    typeIds.slice(0, half).forEach((id, k) => { const a = -Math.PI / 2 + (k + 0.5) * Math.PI * 2 / half; kgPos[id] = [Math.cos(a) * 54, Math.sin(a) * 54]; });
+    const rest = typeIds.length - half;
+    if (rest) typeIds.slice(half).forEach((id, k) => { const a = -Math.PI / 2 + Math.PI / half + (k + 0.5) * Math.PI * 2 / rest; kgPos[id] = [Math.cos(a) * 92, Math.sin(a) * 92]; });
+  }
+  // 2) 宝可梦: 按主属性 18 扇区, 半径 190..430
+  KG_TYPE_NAMES.forEach((t, i) => {
+    const ids = groups['pokemon:' + t] || []; if (!ids.length) return;
+    const a0 = -Math.PI / 2 + i * Math.PI * 2 / KG_TYPE_NAMES.length;
+    const span = Math.PI * 2 / KG_TYPE_NAMES.length * 0.88;
+    const pts = ringPlacement(ids.length, a0, span, 190, 430);
+    ids.forEach((id, k) => { kgPos[id] = [Math.cos(pts[k][0]) * pts[k][1], Math.sin(pts[k][0]) * pts[k][1]]; });
+  });
+  const pkLeft = groups['pokemon:null'] || [];
+  if (pkLeft.length) { const pts = ringPlacement(pkLeft.length, -Math.PI / 2, Math.PI * 2, 190, 430); pkLeft.forEach((id, k) => { kgPos[id] = [Math.cos(pts[k][0]) * pts[k][1], Math.sin(pts[k][0]) * pts[k][1]]; }); }
+  // 3) 招式/特性/道具/地点: 四象限, 半径 480..760
+  const quads = [['move', 0, Math.PI / 2], ['ability', Math.PI / 2, Math.PI], ['item', Math.PI, Math.PI * 1.5], ['place', Math.PI * 1.5, Math.PI * 2]];
+  for (const [cat, a0, a1] of quads) {
+    const ids = groups[cat] || []; if (!ids.length) continue;
+    const pts = ringPlacement(ids.length, a0, a1 - a0, 480, 760);
+    ids.forEach((id, k) => { kgPos[id] = [Math.cos(pts[k][0]) * pts[k][1], Math.sin(pts[k][0]) * pts[k][1]]; });
+  }
+  // 4) 兜底: 其余分类(如 theme)环形均匀分布, 避免堆叠在原点
+  const leftover = [];
+  kg.nodes.forEach((n, i) => { if (kgPos[i][0] === 0 && kgPos[i][1] === 0) leftover.push(i); });
+  if (leftover.length) {
+    const pts = ringPlacement(leftover.length, -Math.PI / 2, Math.PI * 2, 500, 760);
+    leftover.forEach((id, k) => { kgPos[id] = [Math.cos(pts[k][0]) * pts[k][1], Math.sin(pts[k][0]) * pts[k][1]]; });
+  }
+}
+function kgLayout(iters) {
+  const edgeK = 0.10, homeK = 0.05;
+  for (let it = 0; it < iters; it++) {
+    for (const e of kg.edges) {
+      const a = kgPos[e.source], b = kgPos[e.target];
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      const d = Math.hypot(dx, dy) || 1, f = edgeK * Math.min(1, 30 / d);
+      a[0] += dx / d * f; a[1] += dy / d * f; b[0] -= dx / d * f; b[1] -= dy / d * f;
+    }
+    for (let i = 0; i < kgPos.length; i++) { kgPos[i][0] += (kgHome[i][0] - kgPos[i][0]) * homeK; kgPos[i][1] += (kgHome[i][1] - kgPos[i][1]) * homeK; }
+  }
+}
+function kgInitLayout() { kgPos = kg.nodes.map(() => [0, 0]); kgAssignHome(); kgHome = kgPos.map(p => [p[0], p[1]]); kgLayout(120); kgOrder = null; kgClustCache = null; }
+function kgSetup() {
+  if (kg) return;
+  const g = kbGraphData;
+  if (!g || !g.nodes) return;
+  kg = { nodes: g.nodes, edges: g.edges, adj: Array.from({ length: g.nodes.length }, () => []), deg: new Array(g.nodes.length).fill(0) };
+  for (const e of g.edges) { kg.adj[e.source].push([e.target, e.rel]); kg.adj[e.target].push([e.source, e.rel]); kg.deg[e.source]++; kg.deg[e.target]++; }
+  kgPick = kg.nodes.findIndex(n => n.name === '皮卡丘');
+  kgHover = -1; kgMode = 'part'; kgSubSet = null; kgSubDepth = 1; kgFilterNode.clear(); kgFilterRel.clear(); kgDegCut = 1; kgImgCache = {}; kgImgSpr = {};
+  kgFilterVer++; kgAnchored.clear(); kgDragNode = -1; kgForceReq++;
+  kgP3 = []; kgCam = { rx: -0.55, ry: 0.45, dist: 1150 };
+  kgRelCount = {}; kg.edges.forEach(e => { kgRelCount[e.rel] = (kgRelCount[e.rel] || 0) + 1; });
+  kgCatCount = {}; g.nodes.forEach(n => { kgCatCount[n.cat] = (kgCatCount[n.cat] || 0) + 1; });
+  kgInitLayout();
+  kgUpdateDegSlider();
+  kgBuildFilters();
+  const st = $('#kgStat'); if (st) st.textContent = kg.nodes.length + ' 节点 · ' + kg.edges.length + ' 边';
+  kgFitAll();
+   // 画布若已可见则视为已适配；若当时隐藏(默认问答页)，首次切到图谱页时再适配
+   kgFitInit = $('#kbGraphCanvas').parentElement.clientWidth > 0;
+   kgTouched = false;
+  kbRedraw();
+  if (kgPick < 0) kgPick = 0;
+  kbShowNodeInfo(kgPick);
+}
+// 聚焦子图: BFS 取 1/2 跳邻域 + 环形扇区分层布局(全量索引集)
+function kgBuildSub() {
+  const c = kgPick < 0 ? 0 : kgPick;
+  const depth = kgSubDepth, dist = [new Set([c])];
+  for (let d = 1; d <= depth; d++) {
+    dist[d] = new Set();
+    for (const i of dist[d - 1]) for (const [e] of kg.adj[i]) if (!dist[d].has(e) && !dist.slice(0, d).some(s => s.has(e))) dist[d].add(e);
+  }
+  kgSubSet = new Set(); dist.forEach(s => s.forEach(i => kgSubSet.add(i)));
+  kgPos = kg.nodes.map(() => [0, 0]);
+  kgPos[c] = [0, 0];
+  const bands = [];
+  if (dist[1] && dist[1].size) bands.push({ set: dist[1], r0: 200 });
+  if (depth >= 2 && dist[2] && dist[2].size) bands.push({ set: dist[2], r0: 440 });
+  bands.forEach(gr => {
+    const pts = ringPlacement(gr.set.size, -Math.PI / 2, Math.PI * 2, gr.r0, gr.r0 + 180);
+    [...gr.set].forEach((i, k) => { kgPos[i] = [Math.cos(pts[k][0]) * pts[k][1], Math.sin(pts[k][0]) * pts[k][1]]; });
+  });
+  for (let it = 0; it < 40; it++) {
+    for (const i of [...kgSubSet]) {
+      const a = kgPos[i];
+      for (const [e] of kg.adj[i]) {
+        const b = kgPos[e], dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy) || 1, f = 0.10 * Math.min(1, 240 / d);
+        a[0] += dx / d * f; a[1] += dy / d * f; b[0] -= dx / d * f; b[1] -= dy / d * f;
+      }
+    }
+  }
+  kgHome = kgPos.map(p => [p[0], p[1]]);
+  kgOrder = null; kgClustCache = null;
+  kgFitAll();
+}
+function kbFindCenter(name) {
+  const g = kbGraphData;
+  if (!g || !g.nodes) return null;
+  const q = String(name || '').trim();
+  if (!q) return null;
+  const lq = q.toLowerCase();
+  for (let i = 0; i < g.nodes.length; i++) {
+    const n = g.nodes[i];
+    if (n.name === q || n.id === q || (n.id && n.id.split('::')[1] === q)) return i;
+  }
+  let best = -1;
+  for (let i = 0; i < g.nodes.length; i++) {
+    const n = g.nodes[i];
+    if ((n.name && n.name.toLowerCase().includes(lq)) || (n.id && n.id.toLowerCase().includes(lq))) {
+      const ln = (n.name || '').length;
+      if (best < 0 || ln < (g.nodes[best].name || '').length) best = i;
+    }
+  }
+  return best < 0 ? null : best;
+}
+function kbLocate(name) {
+  const i = kbFindCenter(name);
+  const drawer = kbGdShow();
+  if (i == null || i < 0) {
+    drawer.innerHTML = '<div class="kb-gd-title">未找到「' + esc(name || '') + '」</div><p>试试宝可梦名、招式名、特性名、道具名、地点名或属性名（如 水 / 电）。</p>';
+    return;
+  }
+  if (kg) {
+    kgPick = i; kgTouched = true;
+    if (kgMode === 'sub') kgBuildSub();
+    else kgFocusAt(i);
+    kbRedraw();
+  }
+  kbShowNodeInfo(i);
+}
+function kgFocusAt(i) {   // 居中放大到节点
+  kgView.k = Math.max(kgView.k, 1.2);
+  kgView.x = -kgPos[i][0]; kgView.y = -kgPos[i][1];
+}
+// 视口自动适配: 缩放平移使当前可见节点完整显示在画布内
+function kgFitAll() {
+  if (!kg || !kgPos.length) return;
+  const { w, h } = kbGraphW2S();
+  let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9;
+  const list = kgMode === 'sub' ? [...kgSubSet] : kgPos.map((_, i) => i);
+  for (const i of list) {
+    if (kgMode === 'part' && (!kgNodeVisible(i) || kgPos[i][0] === 0 && kgPos[i][1] === 0 && i !== kgPick)) continue;
+    minX = Math.min(minX, kgPos[i][0]); maxX = Math.max(maxX, kgPos[i][0]);
+    minY = Math.min(minY, kgPos[i][1]); maxY = Math.max(maxY, kgPos[i][1]);
+  }
+  if (minX === 1e9) return;
+  const spanX = Math.max(maxX - minX, 60), spanY = Math.max(maxY - minY, 60);
+  kgView.k = Math.max(0.05, Math.min((w - 80) / spanX, (h - 80) / spanY, 1.5));
+  kgView.x = -(minX + maxX) / 2; kgView.y = -(minY + maxY) / 2;
+}
+function kbGdShow() { const b = $('#kbGdDrawer'); if (b) b.classList.remove('hidden'); return b; }
+function kbGdHide() { const b = $('#kbGdDrawer'); if (b) b.classList.add('hidden'); }
+const KB_CAT_COLOR = KG_CAT_COLOR;   // 兼容旧引用
+const KB_CAT_CN = KG_CAT_CN;
+let kgCW = 800, kgCH = 520;          // 画布尺寸缓存
+function sxP(p) { return (p[0] + kgView.x) * kgView.k + kgCW / 2; }
+function syP(p) { return (p[1] + kgView.y) * kgView.k + kgCH / 2; }
+function kgReqDraw() { if (kgRaf) return; kgRaf = true; requestAnimationFrame(() => { kgRaf = false; kbRedraw(); }); }
+function kgLofiOn() { kgLofi = true; if (kgLoT) clearTimeout(kgLoT); }
+function kgLofiOff() { if (kgLoT) clearTimeout(kgLoT); kgLoT = setTimeout(() => { kgLofi = false; kbRedraw(); }, 160); }
+// 节点可见性: sub 视图范围 + 度数裁剪 + 分类过滤
+function kgNodeVisible(i) {
+  if (kgMode === 'sub' && kgSubSet && !kgSubSet.has(i)) return false;
+  if (kgDegCut > 1 && kg.deg[i] < kgDegCut) return false;
+  if (kgFilterNode.has(kg.nodes[i].cat)) return false;
+  return true;
+}
+function kgFocusSet() {
+  const f = kgPick >= 0 ? kgPick : kgHover;
+  if (f < 0) return null;
+  const s = new Set([f]);
+  for (const [a] of kg.adj[f]) s.add(a);
+  return s;
+}
+const KG_DIM = 0.12;
+function kgClusterMode() { return kgMode !== 'sub' && kgView.k < 0.6 && kg.nodes.length > 200; }
+let kgClustCache = null;     // 聚合簇缓存(世界坐标网格): 缩放/过滤变化才重建, 平移直接复用
+function kgBuildClusters() {
+  const cellW = 80 / kgView.k;   // 屏幕 80px 对应的世界宽度 -> k 不变时网格稳定
+  if (!kgClustCache || kgClustK !== kgView.k || kgClustVer !== kgFilterVer) {
+    const map = new Map();
+    for (let i = 0; i < kg.nodes.length; i++) {
+      if (!kgNodeVisible(i)) continue;
+      const p = kgPos[i];
+      const gx = Math.floor(p[0] / cellW), gy = Math.floor(p[1] / cellW);
+      const key = gx + ',' + gy + ':' + kg.nodes[i].cat;
+      let c = map.get(key);
+      if (!c) { c = { cat: kg.nodes[i].cat, x: 0, y: 0, count: 0, first: i, gx, gy }; map.set(key, c); }
+      c.x += p[0]; c.y += p[1]; c.count++;
+    }
+    kgClustCache = [];
+    for (const c of map.values()) { c.x /= c.count; c.y /= c.count; kgClustCache.push(c); }
+    kgClustK = kgView.k; kgClustVer = kgFilterVer;
+  }
+  kgClusters = kgClustCache;
+  return kgClusters;
+}
+function kgDrawClusters(ctx) {
+  for (const c of kgClusters) {
+    const x = sxP([c.x, c.y]), y = syP([c.x, c.y]);
+    if (x < -50 || x > kgCW + 50 || y < -50 || y > kgCH + 50) continue;
+    const base = kgNodeColor(kg.nodes[c.first]);
+    const r = Math.min(44, 10 + Math.sqrt(c.count) * 2.6);
+    ctx.globalAlpha = 0.8;
+    ctx.fillStyle = base;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.4)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#fff'; ctx.font = 'bold ' + (c.count > 99 ? 10 : 12) + 'px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText(c.count, x, y + 4); ctx.textAlign = 'left';
+    ctx.globalAlpha = 1;
+  }
+}
+function kgDrawStars(ctx) {
+  const t = Date.now() / 60000;
+  for (let i = 0; i < 90; i++) {
+    const x = (i * 97.3 + 13) % kgCW, y = (i * 53.7 + t * 6) % kgCH, r = ((i * 7) % 10 < 2) ? 1.3 : 0.7;
+    const tw = 0.45 + 0.55 * Math.abs(Math.sin(t * 2 + i * 1.7));
+    ctx.fillStyle = 'rgba(150,180,255,' + (0.10 + 0.14 * tw) + ')';
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.fill();
+  }
+}
+function kbGraphW2S() {
+  const wrap = $('#kbGraphCanvas').parentElement;
+  kgCW = wrap.clientWidth || 800; kgCH = wrap.clientHeight || 520;
+  return { w: kgCW, h: kgCH };
+}
+function kbRedraw() {
+  const cv = $('#kbGraphCanvas');
+  if (!cv) return;
+  const wrap = cv.parentElement;
+  const dpr = window.devicePixelRatio || 1;
+  kgCW = wrap.clientWidth || 800; kgCH = wrap.clientHeight || 520;
+  if (cv.width !== Math.round(kgCW * dpr) || cv.height !== Math.round(kgCH * dpr)) { cv.width = Math.round(kgCW * dpr); cv.height = Math.round(kgCH * dpr); }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, kgCW, kgCH);
+  if (!kg || !kgPos.length) return;
+  if (kgMode === '3d') { kgDraw3D(ctx); return; }   // 3D 球面视图走独立绘制
+  // 星空渐变背景
+  const grd = ctx.createRadialGradient(kgCW / 2, kgCH * 0.4, 0, kgCW / 2, kgCH * 0.4, Math.max(kgCW, kgCH) * 0.9);
+  grd.addColorStop(0, '#131c3a'); grd.addColorStop(1, '#0b1020');
+  ctx.fillStyle = grd; ctx.fillRect(0, 0, kgCW, kgCH);
+  kgDrawStars(ctx);
+  // 低缩放聚合: 只画聚合圆(世界坐标网格缓存, 平移不重建)
+  if (kgClusterMode()) { kgBuildClusters(); kgDrawClusters(ctx); return; }
+  kgClusters = null;
+  const focus = kgFocusSet();
+  // ---- 边 ----
+  ctx.lineCap = 'round';
+  for (const e of kg.edges) {
+    if (kgFilterRel.has(e.rel)) continue;
+    const i0 = e.source, i1 = e.target;
+    if (!kgNodeVisible(i0) || !kgNodeVisible(i1)) continue;
+    let hi = false, dim = false;
+    if (focus) { const a = focus.has(i0), b = focus.has(i1); if (!a || !b) dim = true; else hi = true; }
+    const ax = sxP(kgPos[i0]), ay = syP(kgPos[i0]), bx = sxP(kgPos[i1]), by = syP(kgPos[i1]);
+    if (ax < -60 || ay < -60 || bx < -60 || by < -60 || ax > kgCW + 60 || ay > kgCH + 60 || bx > kgCW + 60 || by > kgCH + 60) continue;
+    const c0 = kgNodeColor(kg.nodes[i0]), c1 = kgNodeColor(kg.nodes[i1]);
+    ctx.lineWidth = (e.rel === '进化') ? (hi ? 2.2 : 1.4) : (hi ? 1.6 : 0.9);
+    ctx.globalAlpha = dim ? KG_DIM : (hi ? 0.95 : 0.5);
+    const fancy = kgView.k > 1.15;   // 放大到更高倍数才启用渐变/曲线(总览/常规放大省性能)
+    if (!kgLofi && (hi || (e.rel === '进化' && fancy))) {
+      const g = ctx.createLinearGradient(ax, ay, bx, by);
+      g.addColorStop(0, c0); g.addColorStop(1, c1);
+      ctx.strokeStyle = g;
+    } else { ctx.strokeStyle = KG_REL_COLOR[e.rel] || 'rgba(150,170,210,.4)'; }
+    ctx.setLineDash((!kgLofi && e.rel === '进化' && fancy) ? [5, 4] : []);
+    ctx.beginPath(); ctx.moveTo(ax, ay);
+    if (!kgLofi && e.rel === '进化' && fancy) {
+      const mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay;
+      const d = Math.hypot(dx, dy) || 1, off = Math.min(30, d * 0.16);
+      ctx.quadraticCurveTo(mx - dy / d * off, my + dx / d * off, bx, by);
+    } else { ctx.lineTo(bx, by); }
+    ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = 1;
+  }
+  // ---- 节点(按 y 顺序绘制; 平移缩放不改世界坐标 -> 顺序稳定, 布局重建后重排) ----
+  if (!kgOrder) kgOrder = kg.nodes.map((_, i) => i).sort((a, b) => kgPos[a][1] - kgPos[b][1]);
+  const order = kgOrder;
+  for (const i of order) {
+    if (!kgNodeVisible(i)) continue;
+    const x = sxP(kgPos[i]), y = syP(kgPos[i]);
+    if (x < -24 || x > kgCW + 24 || y < -24 || y > kgCH + 24) continue;
+    const sel = (i === kgPick || i === kgHover);
+    let dim = false;
+    if (focus && !sel && !focus.has(i)) dim = true;
+    if (dim && kgLofi) continue;
+    kgDrawNode(ctx, i, x, y, sel, dim);
+  }
+}
+function kgImg(i) {
+  const p = kg.nodes[i].info && kg.nodes[i].info.image;
+  if (!p) return null;
+  const src = 'kb/' + String(p).replace(/^kb\//, '');
+  let im = kgImgCache[src];
+  if (im === undefined) { kgImgCache[src] = null; im = new Image(); im.onload = () => kgReqDraw(); im.src = src; kgImgCache[src] = im; }
+  return im;
+}
+// 圆形头像精灵: 裁剪/描边一次, 各缩放级别直接 drawImage(省去每帧 clip)
+function kgImgSprite(i) {
+  const p = kg.nodes[i].info && kg.nodes[i].info.image;
+  if (!p) return null;
+  const src = 'kb/' + String(p).replace(/^kb\//, '');
+  let cv = kgImgSpr[src];
+  if (cv) return cv;
+  const im = kgImgCache[src];
+  if (!im || !im.complete || !im.naturalWidth) return null;
+  cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+  const c = cv.getContext('2d'), R = 29;
+  c.save(); c.beginPath(); c.arc(32, 32, R, 0, 6.29); c.clip();
+  const s = Math.min(im.naturalWidth, im.naturalHeight), sx = (im.naturalWidth - s) / 2, sy = (im.naturalHeight - s) / 2;
+  c.drawImage(im, sx, sy, s, s, 4, 4, 56, 56);
+  c.restore();
+  c.strokeStyle = 'rgba(255,255,255,.4)'; c.lineWidth = 2;
+  c.beginPath(); c.arc(32, 32, R, 0, 6.29); c.stroke();
+  kgImgSpr[src] = cv;
+  return cv;
+}
+function kgDrawNode(ctx, i, x, y, sel, dim) {
+  const n = kg.nodes[i], base = kgNodeColor(n);
+  ctx.globalAlpha = dim ? KG_DIM : 1;
+  const ring = sel && !kgLofi;
+  const r = kgNodeR(i);
+  if (kgIsType(n)) {
+    // 属性节点: 六边形 + 放射渐变
+    const g = ctx.createRadialGradient(x, y, 2, x, y, r + 7);
+    g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(0.45, base); g.addColorStop(1, 'rgba(10,16,32,.9)');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    for (let k = 0; k < 6; k++) { const a = -Math.PI / 2 + k * Math.PI / 3; const px = x + Math.cos(a) * (r + 3), py = y + Math.sin(a) * (r + 3); k ? ctx.lineTo(px, py) : ctx.moveTo(px, py); }
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,.85)'; ctx.lineWidth = 1.4; ctx.stroke();
+  } else {
+    ctx.fillStyle = base;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.fill();
+    const im = kgImg(i);
+    // 放大到一定程度才绘制头像(圆形精灵缓存), 总览时为纯圆点省性能
+    if (!kgLofi && kgView.k >= 0.6 && r > 4 && im && im.complete && im.naturalWidth > 0) {
+      const spr = kgImgSprite(i);
+      if (spr) { ctx.drawImage(spr, x - r, y - r, r * 2, r * 2); }
+      else {
+        ctx.save(); ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.clip();
+        ctx.drawImage(im, x - r, y - r, r * 2, r * 2); ctx.restore();
+      }
+    } else if (r > 4) {
+      ctx.fillStyle = 'rgba(255,255,255,.32)';
+      ctx.beginPath(); ctx.arc(x - r * 0.28, y - r * 0.35, r * 0.5, 0, 6.29); ctx.fill();
+    }
+    ctx.lineWidth = 1; ctx.strokeStyle = ring ? 'rgba(255,255,255,.95)' : 'rgba(255,255,255,.25)'; ctx.stroke();
+  }
+  if (ring) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(x, y, r + 2.4, 0, 6.29); ctx.stroke(); }
+  // 力导锚定标记: 金色环 + 锚点
+  if (kgMode === 'force' && kgAnchored.has(i)) {
+    ctx.strokeStyle = 'rgba(251,191,36,.95)'; ctx.lineWidth = 2.2;
+    ctx.beginPath(); ctx.arc(x, y, r + 5.2, 0, 6.29); ctx.stroke();
+    ctx.fillStyle = '#fbbf24';
+    ctx.beginPath(); ctx.arc(x, y - r - 4, 3.6, 0, 6.29); ctx.fill();
+    ctx.strokeStyle = '#0b1020'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y - r - 4, 3.6, 0, 6.29); ctx.stroke();
+  }
+  // 标签: 选中/悬停 / 放大到一定程度 / 属性节点始终
+  const isT = kgIsType(n);
+  if (!kgLofi && (sel || (kgView.k > 1.5 && r > 4) || (isT && kgView.k > 0.7))) {
+    const fs = isT ? 12 : 11;
+    ctx.font = (isT ? 'bold ' : '') + fs + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    const w = ctx.measureText(n.name).width;
+    ctx.fillStyle = 'rgba(8,12,26,.72)';
+    ctx.beginPath(); ctx.roundRect(x - w / 2 - 5, y - r - 22, w + 10, fs + 7, 5); ctx.fill();
+    ctx.fillStyle = ring ? '#fff' : 'rgba(230,240,252,.92)';
+    ctx.textAlign = 'center'; ctx.fillText(n.name, x, y - r - 10 + fs * 0.36); ctx.textAlign = 'left';
+  }
+  ctx.globalAlpha = 1;
+}
+// ---- 力导视图: Web Worker 后台计算(斥力空间网格加速 + 边弹簧 + 中心引力) ----
+const kgForceSrc = 'onmessage=function(ev){var N=ev.data.N,edges=ev.data.edges,W=ev.data.W,H=ev.data.H;var anch=ev.data.anch||null;var pos=new Float32Array(ev.data.init);var iters=90,d0=110,rep=52000,grav=0.010,vel=new Float32Array(N*2);var cutoff=Math.max(220,d0*2.4),cell=Math.max(110,cutoff*0.6);var R0=(W<H?W:H)*0.42,COLS=Math.max(4,Math.ceil(R0*2/cell)+2),ROWS=COLS;var cellHead=new Int32Array(COLS*ROWS),cellNext=new Int32Array(N);for(var it=0;it<iters;it++){for(var k=0;k<edges.length;k++){var i0=edges[k*2],i1=edges[k*2+1];var ax=pos[i0*2],ay=pos[i0*2+1],bx=pos[i1*2],by=pos[i1*2+1];var dx=bx-ax,dy=by-ay,d=Math.sqrt(dx*dx+dy*dy)||1,f=(d-d0)*0.02;if(!anch||!anch[i0]){pos[i0*2]+=dx/d*f;pos[i0*2+1]+=dy/d*f;}if(!anch||!anch[i1]){pos[i1*2]-=dx/d*f;pos[i1*2+1]-=dy/d*f;}}cellHead.fill(-1);for(var i=0;i<N;i++){var cx=Math.max(1,Math.min(COLS-2,((pos[i*2]+R0)/cell)|0));var cy=Math.max(1,Math.min(ROWS-2,((pos[i*2+1]+R0)/cell)|0));var ck=cx+cy*COLS;cellNext[i]=cellHead[ck];cellHead[ck]=i;}for(var i=0;i<N;i++){if(anch&&anch[i])continue;var xi=pos[i*2],yi=pos[i*2+1];var cx=Math.max(1,Math.min(COLS-2,((xi+R0)/cell)|0));var cy=Math.max(1,Math.min(ROWS-2,((yi+R0)/cell)|0));var fx=0,fy=0;for(var ox=-1;ox<=1;ox++)for(var oy=-1;oy<=1;oy++){for(var j=cellHead[(cx+ox)+(cy+oy)*COLS];j>=0;j=cellNext[j]){if(j===i)continue;var dx=xi-pos[j*2],dy=yi-pos[j*2+1],d2=dx*dx+dy*dy;if(d2>cutoff*cutoff)continue;var dd=Math.sqrt(d2)||1,ff=Math.min(rep/d2,160);fx+=dx/dd*ff;fy+=dy/dd*ff;}}vel[i*2]+=fx;vel[i*2+1]+=fy;vel[i*2]=vel[i*2]*0.55-xi*grav;vel[i*2+1]=vel[i*2+1]*0.55-yi*grav;pos[i*2]+=vel[i*2];pos[i*2+1]+=vel[i*2+1];}}postMessage(pos.buffer,[pos.buffer]);};';
+function kgBuildForce() {
+  const N = kg.nodes.length;
+  if (!kgForceWorker) {
+    try { kgForceWorker = new Worker(URL.createObjectURL(new Blob([kgForceSrc], { type: 'text/javascript' }))); }
+    catch (e) { kgForceWorker = null; }
+  }
+  const stat = $('#kgStat');
+  if (!kgForceWorker) { if (stat) stat.textContent = '此浏览器不支持 Web Worker, 力导布局不可用'; kgTouched = true; kgFitAll(); kbRedraw(); return; }
+  const anchPos = new Map();
+  kgAnchored.forEach(i => { if (i < N) anchPos.set(i, kgPos[i].slice()); });
+  kgPos = kg.nodes.map(() => [0, 0]); kgAssignHome(); kgOrder = null; kgClustCache = null;
+  anchPos.forEach((v, i) => { kgPos[i] = [v[0], v[1]]; });
+  const init = new Float32Array(N * 2);
+  for (let i = 0; i < N; i++) { init[i * 2] = kgPos[i][0]; init[i * 2 + 1] = kgPos[i][1]; }
+  const req = ++kgForceReq;
+  const oldTxt = stat ? stat.textContent : '';
+  if (stat) stat.textContent = '力导布局计算中…';
+  kgForceWorker.onmessage = ev => {
+    if (req !== kgForceReq) return;   // 已切换视图, 丢弃过期结果
+    const arr = new Float32Array(ev.data);
+    for (let i = 0; i < N; i++) kgPos[i] = [arr[i * 2], arr[i * 2 + 1]];
+    anchPos.forEach((v, i) => { kgPos[i] = [v[0], v[1]]; });
+    kgHome = kgPos.map(p => [p[0], p[1]]);
+    kgView = { x: 0, y: 0, k: 1 }; kgOrder = null; kgClustCache = null;
+    if (stat) stat.textContent = oldTxt;
+    kgFitAll(); kgTouched = true; kbRedraw();
+  };
+  const eb = new Int32Array(kg.edges.length * 2);
+  for (let i = 0; i < kg.edges.length; i++) { eb[i * 2] = kg.edges[i].source; eb[i * 2 + 1] = kg.edges[i].target; }
+  const anch = new Int32Array(N);
+  kgAnchored.forEach(i => { if (i < N) anch[i] = 1; });
+  const msg = { N: N, edges: eb, W: kgCW, H: kgCH, init: init.buffer, anch: anch };
+  try { kgForceWorker.postMessage(msg, [eb.buffer, init.buffer]); }
+  catch (e) { kgForceWorker.postMessage({ N: N, edges: eb, W: kgCW, H: kgCH, init: init.buffer, anch: anch }); }
+}
+// ---- 3D 球面视图 ----
+function kgBuild3D() {
+  const shells = { type: 1.0, pokemon: 2.2, place: 2.2, move: 3.4, ability: 3.4, item: 3.4 };
+  kgP3 = kg.nodes.map(n => {
+    const cat = n.cat, R = shells[cat] || 2.6;
+    const u = Math.random(), v = Math.random();
+    const th = 2 * Math.PI * u, ph = Math.acos(2 * v - 1);
+    return [Math.sin(ph) * Math.cos(th) * R * 170, Math.sin(ph) * Math.sin(th) * R * 170, Math.cos(ph) * R * 170];
+  });
+  kgCam = { rx: -0.55, ry: 0.45, dist: 1150 };
+}
+function kgProject3D() {
+  const cx = Math.cos(kgCam.rx), sx = Math.sin(kgCam.rx), cy = Math.cos(kgCam.ry), sy = Math.sin(kgCam.ry);
+  const out = new Array(kg.nodes.length);
+  for (let i = 0; i < kg.nodes.length; i++) {
+    const p = kgP3[i];
+    let x = p[0] * cy + p[2] * sy, y = p[1], z = -p[0] * sy + p[2] * cy;
+    const y2 = y * cx - z * sx, z2 = y * sx + z * cx;
+    out[i] = [x, y2, z2];
+  }
+  return out;
+}
+function kgDraw3D(ctx) {
+  const grd = ctx.createRadialGradient(kgCW / 2, kgCH * 0.4, 0, kgCW / 2, kgCH * 0.4, Math.max(kgCW, kgCH) * 0.9);
+  grd.addColorStop(0, '#131c3a'); grd.addColorStop(1, '#0b1020');
+  ctx.fillStyle = grd; ctx.fillRect(0, 0, kgCW, kgCH);
+  kgDrawStars(ctx);
+  const cam = kgProject3D(), focus = (kgPick >= 0) ? kgPick : kgHover;
+  const persp = () => kgCam.dist;
+  const S = p => { const zz = p[2] + persp(), pF = persp() * 1.6 / zz; return [p[0] * pF + kgCW / 2, p[1] * pF + kgCH / 2, p[2], pF]; };
+  const sc = cam.map(S);
+  // 边(只画焦点邻域, 否则太密)
+  if (focus >= 0) {
+    ctx.lineCap = 'round';
+    for (const [e, rel] of kg.adj[focus]) {
+      if (kgFilterRel.has(rel)) continue;
+      if (!kgNodeVisible(e)) continue;
+      const a = sc[focus], b = sc[e]; if (!a || !b) continue;
+      ctx.strokeStyle = KG_REL_COLOR[rel] || 'rgba(140,170,220,.5)';
+      ctx.globalAlpha = 0.85; ctx.lineWidth = rel === '进化' ? 2 : 1;
+      ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  // 节点按深度排序绘制
+  const ord = Array.from({ length: kg.nodes.length }, (_, i) => i).sort((i, j) => sc[j][2] - sc[i][2]);
+  for (const i of ord) {
+    if (!kgNodeVisible(i)) continue;
+    const p = sc[i], x = p[0], y = p[1], s = p[3];
+    if (x < -30 || x > kgCW + 30 || y < -30 || y > kgCH + 30) continue;
+    const n = kg.nodes[i], r = Math.max(1.6, kgNodeR(i) * Math.min(2.6, s / 30));
+    const sel = (i === kgPick || i === kgHover), base = kgNodeColor(n);
+    ctx.globalAlpha = sel ? 1 : Math.max(0.18, Math.min(0.9, 1.1 - p[2] / 1400));
+    ctx.fillStyle = base;
+    ctx.shadowColor = base; ctx.shadowBlur = sel ? 18 : 6;
+    ctx.beginPath(); ctx.arc(x, y, r, 0, 6.29); ctx.fill(); ctx.shadowBlur = 0;
+    if (sel || (kgView.k > 1 && r > 3)) {
+      ctx.font = '11px "PingFang SC","Microsoft YaHei",sans-serif';
+      const w = ctx.measureText(n.name).width;
+      ctx.fillStyle = 'rgba(8,12,26,.72)'; ctx.beginPath(); ctx.roundRect(x - w / 2 - 5, y - r - 20, w + 10, 18, 5); ctx.fill();
+      ctx.fillStyle = 'rgba(230,240,252,.95)'; ctx.textAlign = 'center'; ctx.fillText(n.name, x, y - r - 6); ctx.textAlign = 'left';
+    }
+  }
+  ctx.globalAlpha = 1;
+}
+function kgFindNode3D(x, y) {
+  const cam = kgProject3D(), persp = () => kgCam.dist;
+  const pF = persp() * 1.6;
+  let best = -1, bd = 14 * 14;
+  for (let i = 0; i < kg.nodes.length; i++) {
+    if (!kgNodeVisible(i)) continue;
+    const z = cam[i][2] + persp(), s = pF / z;
+    const px = cam[i][0] * s + kgCW / 2, py = cam[i][1] * s + kgCH / 2;
+    const dx = px - x, dy = py - y, d2 = dx * dx + dy * dy;
+    if (d2 < bd) { bd = d2; best = i; }
+  }
+  return best;
+}
+// ---- 视图切换: 分区 / 聚焦子图 / 力导 / 3D ----
+function kgSetView(v) {
+  if (!kg) return;
+  kgMode = v;
+  const set = (id, on) => { const b = $(id); if (b) b.classList.toggle('on', on); };
+  set('#kgVPart', v === 'part'); set('#kgVSub', v === 'sub'); set('#kgVForce', v === 'force'); set('#kgV3d', v === '3d');
+  const g = $('#kgSubDgrp'); if (g) g.style.display = v === 'sub' ? 'flex' : 'none';
+  const dc = $('#kgDegCut'); if (dc) dc.disabled = v === '3d';
+  const lb = $('#kgLayoutBtn'); if (lb) lb.disabled = v === '3d';
+  kgHover = -1; kgLofi = false; if (kgLoT) clearTimeout(kgLoT);
+  if (v === 'sub') { if (kgPick < 0) kgPick = 0; kgBuildSub(); kgTouched = true; kbRedraw(); return; }
+  if (v === '3d') { kgBuild3D(); if (kgPick < 0) kgPick = kg.nodes.findIndex(n => n.cat === 'pokemon'); kgView = { x: 0, y: 0, k: 1 }; kbRedraw(); return; }
+  if (v === 'force') { kgBuildForce(); return; }
+  // part
+  kgInitLayout(); kgTouched = false; kgFitAll(); kbRedraw();
+}
+// ---- 度数裁剪滑条 ----
+function kgUpdateDegSlider() {
+  const el = $('#kgDegCut'); if (!el) return;
+  let mx = 1;
+  kg.deg.forEach(d => { if (d > mx) mx = d; });
+  el.max = Math.max(1, mx);
+}
+function kgDegInput() {
+  const el = $('#kgDegCut'), val = $('#kgDegVal');
+  if (!el) return;
+  kgDegCut = +el.value;
+  if (val) val.textContent = kgDegCut;
+  kgFilterVer++; kgClustCache = null;   // 可见集变化 -> 聚合簇失效
+  kbRedraw();
+}
+// ---- 分类筛选 + 连线关系筛选(图例同步) ----
+function kgLegendSync() {
+  const box = $('#kbRelLg'); if (!box) return;
+  box.innerHTML = '';
+  for (const r of Object.keys(kgRelCount)) {
+    const off = kgFilterRel.has(r);
+    const row = document.createElement('div');
+    row.className = 'kb-lrow';
+    row.style.opacity = off ? 0.25 : 1;
+    row.innerHTML = '<span class="edge" style="background:' + (KG_REL_COLOR[r] || 'rgba(150,170,210,.55)') + '"></span>' + esc(r) + '<span style="margin-left:auto;color:#6f7f9e">' + kgRelCount[r] + '</span>';
+    box.appendChild(row);
+  }
+}
+function kgBuildFilters() {
+  const bar = $('#kbFilters'); if (!bar) return;
+  bar.innerHTML = '';
+  // 连线类型过滤
+  const cap1 = document.createElement('div'); cap1.className = 'cap'; cap1.textContent = '~ 连线'; bar.appendChild(cap1);
+  const relBox = document.createElement('div'); relBox.className = 'relg'; bar.appendChild(relBox);
+  for (const r of Object.keys(kgRelCount)) {
+    const b = document.createElement('span'); b.className = 'fc';
+    b.classList.toggle('off', kgFilterRel.has(r));
+    b.innerHTML = '<b style="color:' + (KG_REL_COLOR[r] || '#9fb0ca') + '">' + esc(r) + '</b> ' + kgRelCount[r];
+    b.onclick = () => {
+      kgFilterRel.has(r) ? kgFilterRel.delete(r) : kgFilterRel.add(r);
+      b.classList.toggle('off', kgFilterRel.has(r));
+      kgFilterVer++; kgClustCache = null;
+      kgLegendSync(); kbRedraw();
+    };
+    relBox.appendChild(b);
+  }
+  // 节点分类过滤
+  const cap2 = document.createElement('div'); cap2.className = 'cap'; cap2.textContent = '● 节点'; bar.appendChild(cap2);
+  for (const c of Object.keys(kgCatCount)) {
+    const b = document.createElement('span'); b.className = 'fc';
+    b.classList.toggle('off', kgFilterNode.has(c));
+    b.innerHTML = '<b>' + esc(KG_CAT_CN[c] || c) + '</b> ' + kgCatCount[c];
+    b.onclick = () => {
+      kgFilterNode.has(c) ? kgFilterNode.delete(c) : kgFilterNode.add(c);
+      b.classList.toggle('off', kgFilterNode.has(c));
+      kgFilterVer++; kgClustCache = null;
+      kbRedraw();
+    };
+    bar.appendChild(b);
+  }
+  kgLegendSync();
+  const lg = $('#kbLegend'); if (lg) lg.style.display = 'block';
+}
+function kbGraphHitXY(x, y) {
+  if (!kg) return -1;
+  let best = -1, bd = 81;
+  for (let i = 0; i < kg.nodes.length; i++) {
+    if (!kgNodeVisible(i)) continue;
+    const dx = sxP(kgPos[i]) - x, dy = syP(kgPos[i]) - y;
+    const d2 = dx * dx + dy * dy;
+    if (d2 < bd) { bd = d2; best = i; }
+  }
+  return best;
+}
+function kbGraphDown(ev) {
+  kgDown = { x: ev.clientX, y: ev.clientY }; kgMoved = 0; kgDragNode = -1;
+  if (!kg) return;
+  if (kgMode === 'force') {
+    const cv = $('#kbGraphCanvas'); const rect = cv.getBoundingClientRect();
+    kgDragNode = kbGraphHitXY(ev.clientX - rect.left, ev.clientY - rect.top);
+  }
+}
+function kbGraphMove(ev) {
+  if (!kgDown || !kg) return;
+  const dx = ev.clientX - kgDown.x, dy = ev.clientY - kgDown.y;
+  if (kgMode === '3d') {                    // 3D: 拖拽旋转相机
+    if (!dx && !dy) return;
+    kgMoved = 1; kgTouched = true;
+    kgCam.ry += dx * 0.005; kgCam.rx = Math.max(-1.5, Math.min(1.5, kgCam.rx + dy * 0.005));
+    kgDown = { x: ev.clientX, y: ev.clientY };
+    kbRedraw();
+    return;
+  }
+  if (kgMode === 'force' && kgDragNode >= 0) {   // 力导: 拖拽单个节点
+    kgMoved = 1; kgTouched = true;
+    const cv = $('#kbGraphCanvas'); const rect = cv.getBoundingClientRect();
+    kgPos[kgDragNode] = [(ev.clientX - rect.left - kgCW / 2) / kgView.k - kgView.x, (ev.clientY - rect.top - kgCH / 2) / kgView.k - kgView.y];
+    kbRedraw();
+    return;
+  }
+  if (Math.abs(dx) + Math.abs(dy) <= 3) return;
+  kgMoved = 1; kgLofiOn(); kgTouched = true;
+  kgView.x += dx / kgView.k;   // 拖拽平移整个画布(视口), 不移动节点
+  kgView.y += dy / kgView.k;
+  kgDown = { x: ev.clientX, y: ev.clientY };
+  kgReqDraw();
+}
+function kbGraphUp(ev) {
+  if (!kgDown || !kg) return;
+  const wasMoved = kgMoved;
+  kgDown = null; kgMoved = 0;
+  const cv = $('#kbGraphCanvas'); const rect = cv.getBoundingClientRect();
+  const lx = ev.clientX - rect.left, ly = ev.clientY - rect.top;
+  if (kgMode === 'force' && kgDragNode >= 0) {
+    // 拖放完成: 移动过则锚定; 原地点击锚定节点则解锁, 否则打开详情/文档
+    if (!wasMoved && kgAnchored.has(kgDragNode)) { kgAnchored.delete(kgDragNode); kgDragNode = -1; kbRedraw(); return; }
+    if (!wasMoved) { const d = kgDragNode; kgDragNode = -1; kgPick = d; kbOpenNode(d); kbRedraw(); return; }
+    kgAnchored.add(kgDragNode); kgDragNode = -1;
+    kbRedraw();
+    return;
+  }
+  kgLofiOff();
+  if (wasMoved) return;
+  const hit = kgMode === '3d' ? kgFindNode3D(lx, ly) : kbGraphHitXY(lx, ly);
+  if (hit >= 0) { kgPick = hit; kbOpenNode(hit); }
+  else kbGdHide();
+  kbRedraw();
+}
+// 点击节点直接打开：属性→抽屉类型视图；本地文档→直接打开；外链→系统浏览器；其余→详情抽屉
+function kbOpenNode(i) {
+  if (!kg || i < 0) return;
+  const n = kg.nodes[i];
+  if (n.cat === 'type') { kbShowNodeInfo(i); return; }
+  if (n.url && /^https?:\/\//.test(n.url)) {
+    if (window.kbAPI && window.kbAPI.openExternal) window.kbAPI.openExternal(n.url);
+    return;
+  }
+  if (n.id) {
+    openKbDoc(String(n.id));   // graph 节点 id 即完整文档 uid（"cat::名字"）
+    return;
+  }
+  kbShowNodeInfo(i);
+}
+function kbGraphWheel(ev) {
+  ev.preventDefault();
+  const cv = $('#kbGraphCanvas');
+  const rect = cv.getBoundingClientRect();
+  const mx = ev.clientX - rect.left, my = ev.clientY - rect.top;
+  if (kgMode === '3d') {                    // 3D: 滚轮缩放相机距离
+    kgCam.dist = Math.max(420, Math.min(4200, kgCam.dist * (ev.deltaY < 0 ? 0.92 : 1.08)));
+    kbRedraw();
+    return;
+  }
+  kgLofiOn(); kgTouched = true;
+  const f = ev.deltaY < 0 ? 1.12 : 0.89;
+  const wx = (mx - kgCW / 2) / kgView.k - kgView.x, wy = (my - kgCH / 2) / kgView.k - kgView.y;
+  kgView.k = Math.max(0.05, Math.min(3, kgView.k * f));
+  kgView.x = (mx - kgCW / 2) / kgView.k - wx;
+  kgView.y = (my - kgCH / 2) / kgView.k - wy;
+  kgReqDraw();
+  if (kgLoT) clearTimeout(kgLoT);
+  kgLoT = setTimeout(() => { kgLofi = false; kbRedraw(); }, 160);
+}
+function kbGraphDbl(ev) {
+  const cv = $('#kbGraphCanvas');
+  const rect = cv.getBoundingClientRect();
+  const hit = kgMode === '3d' ? kgFindNode3D(ev.clientX - rect.left, ev.clientY - rect.top) : kbGraphHitXY(ev.clientX - rect.left, ev.clientY - rect.top);
+  if (hit < 0) return;
+  kgFocusNode(hit);
+}
+function kgFocusNode(i) {
+  kgPick = i; kgTouched = true;
+  if (kgMode === 'sub') kgBuildSub();
+  else { kgView.k = Math.min(2.5, Math.max(kgView.k, 1.3)); kgView.x = -kgPos[i][0]; kgView.y = -kgPos[i][1]; }
+  kbRedraw();
+  kbShowNodeInfo(i);
+}
+async function kbShowNodeInfo(i) {
+  const box = kbGdShow();
+  if (!box || !kg) return;
+  const n = kg.nodes[i];
+  if (n.cat === 'type') {
+    let t;
+    try { t = await window.kbAPI.typeView(n.name); } catch (err) { t = null; }
+    if (!t || !t.rows) { box.innerHTML = '<button class="kb-gd-close" title="关闭">×</button><div class="kb-gd-title">' + esc(n.name) + '</div><p>无法加载该属性。</p>'; const c1 = box.querySelector('.kb-gd-close'); if (c1) c1.onclick = kbGdHide; return; }
+    let html = '<button class="kb-gd-close" title="关闭">×</button><div class="kb-gd-title">' + esc(n.name) + '系宝可梦 <b>' + t.rows.length + '</b> 只</div><div class="kb-type-grid">';
+    html += t.rows.map((r) => '<button class="kb-type-item" data-uid="' + esc(r.uid) + '"><img src="kb/img/' + esc(r.img) + '" alt="' + esc(r.title) + '" loading="lazy" onerror="this.style.display=\'none\'"><span>' + esc(r.title) + '</span><em>#' + esc(r.ndex) + '</em></button>').join('');
+    html += '</div>';
+    box.innerHTML = html;
+    const c2 = box.querySelector('.kb-gd-close');
+    if (c2) c2.onclick = kbGdHide;
+    box.querySelectorAll('.kb-type-item').forEach((el) => { el.onclick = () => openKbDoc(el.dataset.uid); });
+    return;
+  }
+  const info = n.info || {};
+  let html = '<button class="kb-gd-close" title="关闭">×</button>';
+  if (info.image) html += '<img class="kb-gd-img" src="kb/' + esc(String(info.image).replace(/^kb\//, '')) + '" alt="" onerror="this.style.display=\'none\'">';
+  html += '<div class="kb-gd-title">' + esc(n.name) + '<span class="kb-gd-rel">' + esc(KG_CAT_CN[n.cat] || n.cat || '') + '</span></div>';
+  const typeVal = info['类型'] || info['属性'] || info['树果属性'];
+  if (typeVal) {
+    const arr = Array.isArray(typeVal) ? typeVal : [typeVal];
+    html += '<div class="kb-gd-tyrow">' + arr.map(t => '<span class="kb-gd-tychip" style="background:' + (KG_TYPE_COLOR[t] || '#3a4866') + '">' + esc(t) + '</span>').join('') + '</div>';
+  }
+  if (info['总种族值'] != null && info['总种族值'] !== '') {
+    const v = Math.max(0, Math.min(720, +info['总种族值'] || 0));
+    html += '<div class="kb-gd-bst"><span class="kb-gd-bstl">种族值</span><div class="kb-gd-bstr"><div class="kb-gd-bstf" style="width:' + (v * 100 / 720) + '%"></div></div><b>' + v + '</b></div>';
+  }
+  for (const k in info) {
+    if (k === 'image' || k === '类型' || k === '属性' || k === '树果属性' || k === '总种族值') continue;
+    const v = info[k]; if (v == null || v === '') continue;
+    html += '<div class="kb-gd-kv"><b>' + esc(k) + '</b><span>' + esc(Array.isArray(v) ? v.join('、') : v) + '</span></div>';
+  }
+  // 关联邻居列表(点击跳转)
+  const seen = new Set();
+  const nbs = [];
+  for (const [e, rel] of kg.adj[i]) {
+    if (seen.has(e)) continue; seen.add(e);
+    nbs.push({ idx: e, node: kg.nodes[e], rel });
+  }
+  if (nbs.length) {
+    html += '<div class="kb-gd-nei"><b>关联 · ' + nbs.length + '</b><div class="kb-gd-neilist">' + nbs.map(({ idx, node, rel }) =>
+      '<a class="kb-gd-nb" data-i="' + idx + '"><span>' + esc(node.name) + '</span><em>' + esc(KG_CAT_CN[node.cat] || node.cat || '') + (rel ? ' · ' + esc(rel) : '') + '</em></a>'
+    ).join('') + '</div></div>';
+  }
+  const acts = [];
+  if (n.id && n.cat !== 'type') acts.push('<button id="kbGdDocBtn" class="admin-btn primary">查看文档</button>');
+  if (n.url && /^https?:\/\//.test(n.url)) acts.push('<button id="kbGdExtBtn" class="admin-btn">打开外链</button>');
+  if (acts.length) html += '<div class="kb-gd-actions">' + acts.join('') + '</div>';
+  box.innerHTML = html;
+  const c = box.querySelector('.kb-gd-close');
+  if (c) c.onclick = kbGdHide;
+  box.querySelectorAll('.kb-gd-nb').forEach((a) => { a.onclick = () => kgFocusNode(+a.dataset.i); });
+  const btn = $('#kbGdDocBtn');
+  if (btn) btn.onclick = () => openKbDoc(n.id);
+  const ebtn = $('#kbGdExtBtn');
+  if (ebtn) ebtn.onclick = () => { if (window.kbAPI && window.kbAPI.openExternal) window.kbAPI.openExternal(n.url); };
+}
+
+// ---- 知识库事件绑定 ----
+$('#kbQaBtn').onclick = kbAsk;
+$('#kbQaInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); kbAsk(); } });
+$('#kbQaChat').addEventListener('click', (e) => {
+  const a = e.target.closest ? e.target.closest('a') : null;
+  if (!a || !window.kbAPI) return;
+  // 来源条目: 本地文档打开知识库文档, 外链交给系统浏览器
+  if (a.dataset && a.dataset.uid) { openKbDoc(a.dataset.uid); e.preventDefault(); return; }
+  const href = a.getAttribute('href') || '';
+  if (/^https?:\/\//.test(href)) {
+    if (window.kbAPI.openExternal) { window.kbAPI.openExternal(href); e.preventDefault(); }
+    return;
+  }
+  // [n] 引用: 展开来源并高亮对应条目
+  if (!a.classList.contains('cite')) return;
+  const msg = a.closest('.msg');
+  if (!msg) return;
+  const det = msg.querySelector('details.sources');
+  if (det) det.open = true;
+  const t = msg.querySelector('#src-' + a.dataset.n);
+  if (t) {
+    t.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    t.classList.add('hl');
+    setTimeout(() => t.classList.remove('hl'), 1400);
+  }
+  e.preventDefault();
+});
+$('#kbSearchBtn').onclick = kbSearch;
+$('#kbSearchInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') kbSearch(); });
+$('#kbGraphBtn').onclick = () => kbLocate($('#kbGraphInput').value.trim());
+// ---- 图谱工具栏: 视图切换 / 聚焦子图深度 / 度数 / 重布局 / 重置 ----
+function kgSetSubBtns() { const s1 = $('#kgSd1'), s2 = $('#kgSd2'); if (s1) s1.classList.toggle('on', kgSubDepth === 1); if (s2) s2.classList.toggle('on', kgSubDepth === 2); }
+const kgVPart = $('#kgVPart'); if (kgVPart) kgVPart.onclick = () => kgSetView('part');
+const kgVSub = $('#kgVSub'); if (kgVSub) kgVSub.onclick = () => kgSetView('sub');
+const kgVForce = $('#kgVForce'); if (kgVForce) kgVForce.onclick = () => kgSetView('force');
+const kgV3d = $('#kgV3d'); if (kgV3d) kgV3d.onclick = () => kgSetView('3d');
+$('#kgSd1').onclick = () => { kgSubDepth = 1; if (kgMode === 'sub') kgBuildSub(); else if (kg) { kgMode = 'sub'; kgBuildSub(); kgSetSubBtns(); kbRedraw(); } kgSetSubBtns(); };
+$('#kgSd2').onclick = () => { kgSubDepth = 2; if (kgMode === 'sub') kgBuildSub(); else if (kg) { kgMode = 'sub'; kgBuildSub(); kgSetSubBtns(); kbRedraw(); } kgSetSubBtns(); };
+const kgDegCutInput = $('#kgDegCut'); if (kgDegCutInput) kgDegCutInput.addEventListener('input', kgDegInput);
+const kgLayoutBtn = $('#kgLayoutBtn'); if (kgLayoutBtn) kgLayoutBtn.onclick = () => {
+  if (!kg) return;
+  if (kgMode === 'force') { kgAnchored.clear(); kgBuildForce(); }
+  else if (kgMode === 'sub') kgBuildSub();
+  else if (kgMode !== '3d') { kgInitLayout(); kgTouched = false; kgFitAll(); kbRedraw(); }
+};
+const kgResetBtn = $('#kgResetBtn'); if (kgResetBtn) kgResetBtn.onclick = () => {
+  if (!kg) return;
+  kgFilterNode.clear(); kgFilterRel.clear(); kgDegCut = 1; kgFilterVer++; kgClustCache = null;
+  const dc = $('#kgDegCut'); if (dc) dc.value = 1;
+  const dv = $('#kgDegVal'); if (dv) dv.textContent = 1;
+  kgBuildFilters();
+  kgSetView('part');
+  kgTouched = false; kgFitAll(); kbRedraw();
+};
+const kbGraphBack = $('#kbGraphBack');
+if (kbGraphBack) kbGraphBack.onclick = () => switchKbTab('qa');
+$('#kbGraphInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') kbLocate(e.target.value.trim()); });
+$('#kbDocBack').onclick = kbDocBack;
+document.querySelectorAll('.kb-tab').forEach((b) => { b.onclick = () => switchKbTab(b.dataset.kbtab); });
+const kbCanvas = $('#kbGraphCanvas');
+kbCanvas.addEventListener('mousedown', kbGraphDown);
+kbCanvas.addEventListener('mousemove', kbGraphMove);
+window.addEventListener('mouseup', kbGraphUp);
+kbCanvas.addEventListener('wheel', kbGraphWheel, { passive: false });
+kbCanvas.addEventListener('dblclick', kbGraphDbl);
 
 // 启动引导（置于文件末尾：确保所有顶层 let/const 已初始化，避免 TDZ）
 bootstrap();
