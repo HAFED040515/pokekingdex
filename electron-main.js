@@ -329,14 +329,22 @@ function fingerprint(kings) {
   return crypto.createHash('sha256').update(JSON.stringify(kings, null, 0), 'utf8').digest('hex').slice(0, 16);
 }
 
+// 惰性缓存：同一文件 mtime 未变时复用上次解析结果，避免频繁读盘+JSON.parse。
+let _cacheMem = null, _cacheMemPath = '', _cacheMemMtime = 0;
 function readCache() {
   const candidates = [CACHE_FILE(), path.join(DATA_SYS_BACKUP_DIR(), 'king-cache.json')];
   for (const file of candidates) {
     try {
+      const st = fs.statSync(file);
+      if (_cacheMem && _cacheMemPath === file && _cacheMemMtime === st.mtimeMs) return _cacheMem;
       const obj = JSON.parse(fs.readFileSync(file, 'utf8'));
-      if (obj && Array.isArray(obj.kings)) return obj;
+      if (obj && Array.isArray(obj.kings)) {
+        _cacheMem = obj; _cacheMemPath = file; _cacheMemMtime = st.mtimeMs;
+        return obj;
+      }
     } catch (err) { /* 该位置无缓存，尝试下一候选 */ }
   }
+  _cacheMem = null;
   return null;
 }
 

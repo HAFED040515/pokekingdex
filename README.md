@@ -286,6 +286,15 @@ git push pokekingdex main      # Gitee 远程（poke-king-dex）
 
 ## 十、更新记录
 
+- `v1.5.4` — 详情页修复 + 性能优化五项
+  - **修复全图鉴进化链跳转**：全图鉴弹窗打开详情后，点击「进化链」其他精灵不再误弹「是否捕捉」，通过 `lastDetailOpts` 透传弹窗上下文（`opts.kb / opts.noCaught`），进化链内跳转保持原入口语境
+  - **修复详情弹窗滚动卡顿**：移除 `.modal-kb` 内层独立滚动，统一外层单滚动容器（消除嵌套滚动双滚动条竞争）；外层容器提升 GPU 合成层（`translateZ(0)` + `will-change`）；详情文档图片统一注入 `loading="lazy" decoding="async"`（`kbFixImg`），滚动到视野内才解码；图片/表格 `max-width:100%` 防溢出
+  - **搜索输入防抖**：新增通用 `debounceInput()`——全图鉴 / 二图鉴搜索 160ms、管理列表搜索 120ms，停止输入后才重建网格，连续键入不再每键全量渲染
+  - **统计查询 Set 化**：`updateStats` 的「已获得 ∩ 生效列表」由双重循环改为 `Set` 查找（O(n×m) → O(n+m)）
+  - **图谱 3D 深度排序缓存**：相机 rx/ry 指纹未变时复用上次深度排序（省去每帧 O(NlogN)），旋转时自动失效重排，静止 / 缩放 / 悬浮更流畅
+  - **页面脚本 defer 化**：6 个数据脚本改 `defer` 不阻塞 DOM 解析；6 张背景装饰图加 `decoding="async"`
+  - **主进程缓存惰性读盘**：`readCache` 按「文件 + mtime」指纹复用上次 JSON 解析结果，原子替换写缓存保证自然失效、无陈旧数据
+  - 发布说明详见 `RELEASE-NOTES.md`；构建产物 `dist-new3/`（便携版 + NSIS 安装包）
 - `v1.5.3` — 工程优化五项（索引同步 / 测试固化 / 模型健壮性 / 打包瘦身 / 首问提速）
   - **索引更新一键化**：`npm run sync:kb` 一键「jieba 重建索引 → 导出 json → 同步桌面端 kb/」（`npm run sync:kb:fast` 跳过重建，秒级，直接复用已有 pkl），脚本 `scripts/sync-kb.js`
   - **问答回归测试固化**：`npm run test:qa` 跑 109 题全量核验（命中状态 + 预期关键词），有失败时退出码非 0 便于 CI 感知；`$env:LIMIT=n` 可截取前 n 题快速冒烟；结果落盘 `qa-batch-results.json`

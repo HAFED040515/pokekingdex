@@ -453,7 +453,8 @@ function updateStats() {
 
   // 初始宝可梦子标签进度：基于生效列表（原清单 + 管理新增/修改）。
   const mainTotal = list.length;
-  const mainCount = [...caught].filter((id) => list.some((pokemon) => pokemon.id === id)).length;
+  const listIds = new Set(list.map((pokemon) => pokemon.id));
+  const mainCount = [...caught].filter((id) => listIds.has(id)).length;
   const mainPercent = mainTotal ? Math.round((mainCount / mainTotal) * 100) : 0;
   $('#caughtCount').textContent = mainCount;
   $('#totalCount').textContent = mainTotal;
@@ -624,7 +625,16 @@ $('#adminClose').onclick = closeAdminModal;
 $('#adminBackdrop').onclick = closeAdminModal;
 $('#adminUnlockBtn').onclick = tryAdminUnlock;
 $('#adminPassword').addEventListener('keydown', (event) => { if (event.key === 'Enter') tryAdminUnlock(); });
-$('#adminListSearch').oninput = (event) => renderAdminList(event.target.value);
+// 输入搜索防抖：按键间隔内不重建，避免全量渲染卡顿。
+function debounceInput(fn, ms = 160) {
+  let timer = null;
+  return (event) => {
+    const value = event.target.value.trim();
+    if (timer) clearTimeout(timer);
+    timer = setTimeout(() => { timer = null; fn(value); }, ms);
+  };
+}
+$('#adminListSearch').oninput = debounceInput((value) => renderAdminList(value), 120);
 $('#adminNewBtn').onclick = resetAdminForm;
 $('#adminSaveBtn').onclick = saveAdminEntry;
 $('#adminExportBtn').onclick = exportDataFile;
@@ -650,8 +660,8 @@ document.querySelectorAll('.side-link').forEach((link) => {
   };
 });
 document.querySelectorAll('#mainView .dex-tab').forEach((button) => { button.onclick = () => switchDexTab(button.dataset.dextab); });
-$('#searchInput').oninput = (event) => { query = event.target.value.trim(); render(); };
-$('#secSearchInput').oninput = (event) => { secQuery = event.target.value.trim(); renderSecondary(); };
+$('#searchInput').oninput = debounceInput((value) => { query = value; render(); });
+$('#secSearchInput').oninput = debounceInput((value) => { secQuery = value; renderSecondary(); });
 document.querySelectorAll('#startersPanel .filter').forEach((button) => { button.onclick = () => { document.querySelector('#startersPanel .filter.active').classList.remove('active'); button.classList.add('active'); activeFilter = button.dataset.filter; render(); }; });
 $('#secTypeSelect').onchange = (event) => { secTypeFilter = event.target.value; renderSecondary(); };
 $('#secRegionSelect').onchange = (event) => { secRegionFilter = event.target.value; renderSecondary(); };
@@ -1113,6 +1123,7 @@ let kgOrder = null;          // 节点Y序缓存(布局重建后失效, 平移�
 let kgAnchored = new Set(), kgDragNode = -1;           // 力导: 锚定集合 / 正在拖拽的节点
 let kgForceWorker = null, kgForceReq = 0;              // 力导后台 Worker
 let kgP3 = [], kgCam = { rx: -0.55, ry: 0.45, dist: 1150 };  // 3D 球面视图
+let kgD3Ord = null, kgD3OrdFp = '';                          // 3D 深度排序缓存(相机指纹失效)
 let kgImgCache = {};         // 宝可梦头像缓存
 let kgImgSpr = {};           // 圆形头像精灵缓存(裁剪一次, 之后纯 drawImage)
 
@@ -1641,7 +1652,7 @@ function kgSetup() {
   kgPick = kg.nodes.findIndex(n => n.name === '皮卡丘');
   kgHover = -1; kgMode = 'part'; kgSubSet = null; kgSubDepth = 1; kgFilterNode.clear(); kgFilterRel.clear(); kgDegCut = 1; kgImgCache = {}; kgImgSpr = {};
   kgFilterVer++; kgAnchored.clear(); kgDragNode = -1; kgForceReq++;
-  kgP3 = []; kgCam = { rx: -0.55, ry: 0.45, dist: 1150 };
+  kgP3 = []; kgCam = { rx: -0.55, ry: 0.45, dist: 1150 }; kgD3Ord = null; kgD3OrdFp = '';
   kgRelCount = {}; kg.edges.forEach(e => { kgRelCount[e.rel] = (kgRelCount[e.rel] || 0) + 1; });
   kgCatCount = {}; g.nodes.forEach(n => { kgCatCount[n.cat] = (kgCatCount[n.cat] || 0) + 1; });
   kgInitLayout();
@@ -2011,6 +2022,7 @@ function kgBuild3D() {
     return [Math.sin(ph) * Math.cos(th) * R * 170, Math.sin(ph) * Math.sin(th) * R * 170, Math.cos(ph) * R * 170];
   });
   kgCam = { rx: -0.55, ry: 0.45, dist: 1150 };
+  kgD3Ord = null; kgD3OrdFp = '';
 }
 function kgProject3D() {
   const cx = Math.cos(kgCam.rx), sx = Math.sin(kgCam.rx), cy = Math.cos(kgCam.ry), sy = Math.sin(kgCam.ry);
@@ -2045,9 +2057,10 @@ function kgDraw3D(ctx) {
     }
     ctx.globalAlpha = 1;
   }
-  // 节点按深度排序绘制
-  const ord = Array.from({ length: kg.nodes.length }, (_, i) => i).sort((i, j) => sc[j][2] - sc[i][2]);
-  for (const i of ord) {
+  // 节点按深度排序绘制（相机 rx/ry 不变时复用上次排序，省去每帧 O(NlogN)）
+  const d3Fp = kgCam.rx.toFixed(5) + '|' + kgCam.ry.toFixed(5);
+  if (kgD3OrdFp !== d3Fp) { kgD3Ord = Array.from({ length: kg.nodes.length }, (_, i) => i).sort((i, j) => sc[j][2] - sc[i][2]); kgD3OrdFp = d3Fp; }
+  for (const i of kgD3Ord) {
     if (!kgNodeVisible(i)) continue;
     const p = sc[i], x = p[0], y = p[1], s = p[3];
     if (x < -30 || x > kgCW + 30 || y < -30 || y > kgCH + 30) continue;
