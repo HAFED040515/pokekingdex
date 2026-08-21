@@ -21,6 +21,18 @@ const CFG = {
 
 const ROOT = __dirname;
 
+// kb/raw 在打包时移出 asar(extraResources → resources/kb/raw)，此处做双路径兼容：
+// 开发模式读 app 目录，打包(electron)模式优先读 resources 目录
+function kbRawPath(rel) {
+  const dev = path.join(ROOT, 'kb', 'raw', rel);
+  if (fs.existsSync(dev)) return dev;
+  if (process.versions && process.versions.electron) {
+    const ext = path.join(process.resourcesPath, 'kb', 'raw', rel);
+    if (fs.existsSync(ext)) return ext;
+  }
+  return dev;
+}
+
 let _kb = null;            // 索引对象
 let _graph = null;         // {nodes, edges, stats}
 let _aliases = null;       // {别名: 规范名}
@@ -71,6 +83,20 @@ function loadGraphAsync() {
     });
   });
   return _graphLoading;
+}
+// kb 索引约 49.8MB：与图谱一致采用「异步加载 + 缓存」，启动后台预热后首问即秒回。
+// 未预热到位时 qa() 会在此等待，避免同步解析阻塞主进程事件循环过久。
+let _kbLoading = null;
+function loadKbAsync() {
+  if (_kb) return Promise.resolve(_kb);
+  if (_kbLoading) return _kbLoading;
+  _kbLoading = new Promise((resolve) => {
+    setImmediate(() => {
+      try { getKb(); }
+      finally { _kbLoading = null; resolve(_kb || null); }
+    });
+  });
+  return _kbLoading;
 }
 function getAliases() { if (!_aliases) { const d = loadJson('aliases.json'); _aliases = d && d.aliases ? d.aliases : (d || {}); } return _aliases; }
 function getImgMap() { if (!_imgMap) _imgMap = loadJson('img_map.json') || {}; return _imgMap; }
@@ -427,6 +453,41 @@ function qaSubgraph(hits) {
 }
 
 // ---------- DeepSeek 生成 ----------
+// 健壮性: 并发上限(信号量) + 超时 + 指数退避重试，避免网络抖动 / 限流导致整问失败
+const DS_MAX_CONCURRENCY = 2;   // 同时最多 2 个模型请求(防止批量提问打满限流)
+const DS_TIMEOUT = 30000;       // 单次请求超时(ms)
+const DS_MAX_RETRY = 3;         // 含首次在内的最多尝试次数
+const DS_BASE_DELAY = 800;      // 重试基础退避(ms)，指数增长 800/1600...
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let dsQ = [], dsRun = 0;
+function dsAcquire() { return new Promise((res) => { dsQ.push(res); dsPump(); }); }
+function dsRelease() { dsRun--; dsPump(); }
+function dsPump() {
+  while (dsRun < DS_MAX_CONCURRENCY && dsQ.length) { dsRun++; dsQ.shift()(); }
+}
+
+function dsFetchOnce(DS, payload) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(DS.base + '/chat/completions');
+    const req = https.request({
+      host: u.hostname, port: (u.port || 443), path: u.pathname, method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + DS.api_key }
+    }, (res) => {
+      let data = '';
+      res.setEncoding('utf8');
+      res.on('data', (c) => { data += c; });
+      res.on('end', () => {
+        if (res.statusCode >= 200 && res.statusCode < 300) resolve(data);
+        else reject(new Error('http_' + res.statusCode));
+      });
+    });
+    req.setTimeout(DS_TIMEOUT, () => req.destroy(new Error('timeout')));
+    req.on('error', reject);
+    req.write(JSON.stringify(payload));
+    req.end();
+  });
+}
+
 async function askDeepSeek(q, context) {
   const DS = CFG.deepseek;
   if (!DS.api_key) return null;
@@ -440,26 +501,24 @@ async function askDeepSeek(q, context) {
     max_tokens: 900,
     stream: false
   };
+  await dsAcquire();
   try {
-    const raw = await new Promise((resolve, reject) => {
-      const u = new URL(DS.base + '/chat/completions');
-      const req = https.request({
-        host: u.hostname, port: (u.port || 443), path: u.pathname, method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + DS.api_key }
-      }, (res) => {
-        let data = '';
-        res.setEncoding('utf8');
-        res.on('data', (c) => { data += c; });
-        res.on('end', () => resolve(data));
-      });
-      req.setTimeout(30000, () => req.destroy(new Error('timeout')));
-      req.on('error', reject);
-      req.write(JSON.stringify(payload));
-      req.end();
-    });
-    const data = JSON.parse(raw);
-    return data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : null;
-  } catch (e) { return null; }
+    for (let attempt = 0; attempt < DS_MAX_RETRY; attempt++) {
+      try {
+        const raw = await dsFetchOnce(DS, payload);
+        const data = JSON.parse(raw);
+        const c = data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : null;
+        if (c) return c;
+        return null; // 已成功响应但内容为空，重试无益
+      } catch (e) {
+        if (attempt < DS_MAX_RETRY - 1) await sleep(DS_BASE_DELAY * Math.pow(2, attempt));
+        else return null; // 多次失败(超时/5xx/连接错误)放弃，交给主流程本地降级
+      }
+    }
+  } finally {
+    dsRelease();
+  }
+  return null;
 }
 
 // ---------- 文档渲染(md -> html) ----------
@@ -518,7 +577,7 @@ function docPage(uid) {
   // markdown body(从磁盘读取原始 md)
   let body = '';
   try {
-    if (d.rel) body = fs.readFileSync(path.join(ROOT, 'kb', 'raw', d.rel), 'utf8');
+    if (d.rel) body = fs.readFileSync(kbRawPath(d.rel), 'utf8');
   } catch (e) { body = ''; }
   // 极简渲染(标题/列表/段落/参见)
   const lines = body.split(/\r?\n/);
@@ -583,8 +642,11 @@ function effectByDoc() {
     if (!doc) continue;
     const secs = EFFECT_SEC[doc.cat];
     if (!secs || !secs.includes(c.sec)) continue;
-    // 去掉小节标题行(第一行即 "## 招式说明" 等)，只保留正文
+    // 去掉小节标题行(第一行即 "招式说明" 等)与 markdown 记号，只保留正文：
+    // chunk body 形如 "招式附加效果\n## 招式附加效果\n<正文>"，去掉首行节名后再剥掉 "## " 头，
+    // 避免把 Markdown 标题喂给模型/混入本地摘要。
     let body = String(c.body).replace(/^[^\n]*\n/, '').trim();
+    body = body.replace(/^#{1,4}\s*/gm, '').trim();
     if (!body) continue;
     let arr = _effByDoc.get(c.doc);
     if (!arr) { arr = []; _effByDoc.set(c.doc, arr); }
@@ -595,6 +657,8 @@ function effectByDoc() {
 
 // ---------- 问答主流程 ----------
 async function qa(q) {
+  // 索引未就绪时等待后台预热完成，避免首问同步解析 49.8MB 索引阻塞主进程
+  await loadKbAsync();
   const kb = getKb();
   if (!kb) return { answer: '知识库索引缺失，请检查 kb/kb-index.json', sources: [] };
   // 首次问答前确保图谱已加载（后台预热未完成时在此等待，避免同步阻塞主进程）
@@ -614,7 +678,10 @@ async function qa(q) {
   const topK = (isEnum(normQ) || COMPARE_RX.test(normQ)) ? 28 : 6;
   // 别名规范化为「名称（招式/特性…）」后，括号后缀会破坏词典最大匹配分词（如「剑舞（招式）」→ 无法切出「剑舞」），
   // 检索前剥离括号内容，仅用名称本身命中倒排；展示层仍用带分类后缀的 normQ
-  const sq = (stripSearchWeak(normQ) || normQ).replace(/[（(][^（）()]{0,12}[）)]/g, '');
+  // 同时剥离问题尾部的属性提问词（威力/PP/效果等）：这类词会放大含"威力"字样多的
+  // 宝可梦学习表等无关文档的分数，把目标招式/特性文档挤出 top，导致"列了拥有者却说不出效果"。
+  let sq = stripSearchWeak(normQ) || normQ;
+  sq = sq.replace(/(?:的|是)?(?:威力|命中率|命中|PP|效果|作用|特性|属性|分类|种族值|进化成|进化)[是为多少几]?\s*$/, '').replace(/[（(][^（）()]{0,12}[）)]/g, '');
   let hits = search(sq, top_k = topK);
   // 兼容: 无命中时用规范名再试（同样剥离括号）
   if (!hits.length && normQ !== sq) hits = search(normQ.replace(/[（(][^（）()]{0,12}[）)]/g, ''), top_k = topK);
@@ -625,6 +692,7 @@ async function qa(q) {
   }
   // 上下文
   const ctxParts = [];
+  const injectedDocs = []; // 已注入效果段的文档（供无模型时本地聚合作答）
   hits.forEach((h, i) => {
     const m = h.meta || {};
     const extra = [];
@@ -632,6 +700,7 @@ async function qa(q) {
     if (m.types) extra.push('属性:' + m.types.join('/'));
     if (m.category) extra.push('分类:' + m.category);
     if (m.abilities) extra.push('特性:' + m.abilities.join('/'));
+    if (m.evo && m.evo.length) extra.push('进化链:' + m.evo.map((c) => (Array.isArray(c) ? c.join('→') : String(c))).join('｜'));
     if (m.height) extra.push('身高:' + m.height);
     if (m.weight) extra.push('体重:' + m.weight);
     if (m.catch_rate) extra.push('捕获率:' + m.catch_rate);
@@ -675,6 +744,7 @@ async function qa(q) {
       if (injected.size >= 2) break;
       const d1 = kb.docs[c.doc] || {};
       const merged = c.parts.join('\n').slice(0, EFFECT_BODY_CAP);
+      injectedDocs.push({ doc: c.doc, title: d1.title || c.title, merged });
       ctxParts.push('[' + (ctxParts.length + 1) + '] ' + (d1.title || c.title) + '·效果描述\n' + merged + '\n');
     }
   }
@@ -699,6 +769,18 @@ async function qa(q) {
   }
   let answer = null;
   if (hits.length && localOk) answer = await askDeepSeek(q, context);
+  // 模型不可用（无 key/调用失败）但本地命中且注入了效果段时，直接聚合本地效果段作答，
+  // 避免落到"模型未参与作答"的通用兜底——这样即使不配 API key 也能答"招式/特性效果"类问题。
+  if (answer === null && hits.length && localOk && injectedDocs.length) {
+    const core = (t) => (t || '').split(/[（(]/)[0];
+    const mine = injectedDocs.find((d) => nq.includes(core(d.title))) || injectedDocs[0];
+    if (mine) {
+      const quoted = String(mine.merged).split('\n').map((l) => l.trim()).filter(Boolean);
+      answer = '根据本地知识库，「' + core(mine.title) + '」的信息如下：\n\n' +
+        quoted.map((l) => '· ' + l).join('\n') +
+        '\n\n—— 以上为本地资料摘要，点击下方来源可查看完整文档。';
+    }
+  }
   const EXT_HUNT = 'https://wiki.52poke.com/index.php?search=';
   if (answer === null) {
     if (extHits.length) {
@@ -752,7 +834,7 @@ function suggest(q, kb) {
   return [...cands.keys()].sort((a, b) => b.length - a.length).slice(0, 4);
 }
 
-module.exports = { qa, search, extSearch, docPage, typeView, getGraph, loadGraphAsync, stats };
+module.exports = { qa, search, extSearch, docPage, typeView, getGraph, loadGraphAsync, loadKbAsync, stats };
 
 function stats() {
   const kb = getKb();

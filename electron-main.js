@@ -1,8 +1,9 @@
-const { app, BrowserWindow, ipcMain, dialog, shell } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, protocol } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const http = require('http');
 const crypto = require('crypto');
+const { fileURLToPath } = require('url');
 
 const APP_NAME = '宝可梦天王图鉴';
 
@@ -570,10 +571,64 @@ function createWindow() {
   window.loadFile(path.join(__dirname, 'index.html'));
 }
 
+// 打包后 kb/raw、kb/img 经 extraResources 置于 resources/（asar 外）。
+// 渲染进程仍用相对 app.asar 的 kb/img/… URL 请求图片：此处把 app.asar 下不存在的 kb 资源桥接到 resources 目录。
+// 直接用 fs 读取并构造 Response，避免 net.fetch 重新进入 file 协议处理导致主文档加载挂起。
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.svg': 'image/svg+xml; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.gif': 'image/gif',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.woff': 'font/woff',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.mp3': 'audio/mpeg',
+  '.ogg': 'audio/ogg'
+};
+function bridgeKbResources() {
+  try {
+    protocol.handle('file', async (req) => {
+      try {
+        let real = fileURLToPath(req.url); // 如 C:\...\app.asar\kb\img\pokemon\xxx.png
+        if (!fs.existsSync(real)) {
+          // asar 内不存在（kb 已外置）→ 桥接到 resources/ 下的同名相对路径
+          const i = real.indexOf('app.asar');
+          if (i >= 0) {
+            const rel = real.slice(i + 'app.asar'.length).replace(/^[\\/]+/, '');
+            const alt = path.join(process.resourcesPath, rel);
+            if (fs.existsSync(alt)) real = alt;
+          }
+        }
+        if (fs.existsSync(real) && fs.statSync(real).isFile()) {
+          const ctype = MIME_TYPES[path.extname(real).toLowerCase()] || 'application/octet-stream';
+          return new Response(fs.readFileSync(real), { headers: { 'content-type': ctype } });
+        }
+        return new Response('404 Not Found: ' + req.url, { status: 404 });
+      } catch (err) {
+        return new Response('500 ' + String(err), { status: 500 });
+      }
+    });
+  } catch (e) { /* 个别环境下协议不可拦截时忽略：图片仅降级为不显示 */ }
+}
+
 app.whenReady().then(() => {
+  bridgeKbResources();
   createWindow();
-  // 后台预热图谱数据（约 49MB，异步加载不阻塞窗口创建；首次问答/图谱请求时可立即取用）
-  kb.loadGraphAsync().catch(() => { /* 加载失败时问答降级为无图谱模式 */ });
+  // 首屏渲染完成后再后台预热大索引（kb-index 约 49.8MB、图谱约 49MB），
+  // 避免启动早期同步解析阻塞窗口显示；预热后首次问答/图谱请求即可立即取用
+  setTimeout(() => {
+    kb.loadKbAsync().catch(() => { /* 加载失败时问答降级为无索引模式 */ });
+    kb.loadGraphAsync().catch(() => { /* 加载失败时问答降级为无图谱模式 */ });
+  }, 600);
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });

@@ -60,6 +60,7 @@ npm start
 
 - 开发模式下用户数据保存在项目内 `.userdata/` 目录（已 gitignore），其中包含 `king-cache.json`（在线更新缓存）。
 - **打包版可便携**：数据目录自动定位到 `exe 同级目录\data\`（程序目录不可写时回退到 `%APPDATA%\宝可梦天王图鉴`）。**整个文件夹拷走 / 换机器，数据跟着走**。
+- **知识库问答密钥（打包版）**：默认读取 `exe 同级目录\data\kb-config.json`（便携目录不可写时读取 `%APPDATA%\宝可梦天王图鉴\kb-config.json`），格式为 `{ "deepseek_api_key": "sk-xxxx" }`，由用户自行放置（不入库、不提交）。**未配置密钥时问答也不中断**：本地命中招式/特性效果段将直接以「本地资料摘要」作答（见更新记录 v1.5.2）。
 
 > 注意：Electron 图形程序在受沙箱限制的终端环境（如 TRAE 沙箱）中可能因系统文件访问被拦截而无法启动，请在普通桌面终端运行。
 
@@ -285,6 +286,17 @@ git push pokekingdex main      # Gitee 远程（poke-king-dex）
 
 ## 十、更新记录
 
+- `v1.5.3` — 工程优化五项（索引同步 / 测试固化 / 模型健壮性 / 打包瘦身 / 首问提速）
+  - **索引更新一键化**：`npm run sync:kb` 一键「jieba 重建索引 → 导出 json → 同步桌面端 kb/」（`npm run sync:kb:fast` 跳过重建，秒级，直接复用已有 pkl），脚本 `scripts/sync-kb.js`
+  - **问答回归测试固化**：`npm run test:qa` 跑 109 题全量核验（命中状态 + 预期关键词），有失败时退出码非 0 便于 CI 感知；`$env:LIMIT=n` 可截取前 n 题快速冒烟；结果落盘 `qa-batch-results.json`
+  - **模型调用健壮性**：`askDeepSeek` 增加并发信号量（同时最多 2 个请求）+ 单请求 30s 超时 + HTTP 状态码校验 + 指数退避重试（最多 3 次），网络抖动 / 限流不再导致整问失败
+  - **打包体积优化**：`kb/raw`（26.6MB/4480 文件）与 `kb/img`（22MB）移出 asar，经 `extraResources` 置于 `resources/kb/`（asar 运行时体积 210.9MB → 160.7MB，减小约 1/4；安装包总量因内容未减少基本持平）；renderer 图片请求由主进程 `file` 协议桥接（`bridgeKbResources`），raw 文档读取路径双兼容（开发目录 / resources）
+  - **问答首问提速**：启动首屏渲染完成后（延迟 600ms）后台预热 kb 索引与图谱，`qa()` 入口等待预热完成而非同步解析 49.8MB 索引，首次问答不再卡顿数秒
+- `v1.5.2` — 知识库问答离线降级 + 打包版密钥配置
+  - **本地直接作答（无模型降级）**：问答命中本地并注入招式/特性效果段后，若 DeepSeek 不可用（未配置密钥 / 请求失败），直接聚合注入的效果段落生成「本地资料摘要」回答（如「全开猛撞的效果」→ 效果绝佳时威力提升 33%），不再落到「模型未参与作答」的通用兜底——解决打包版未配密钥时招式/特性效果类问题无法正常回答的问题
+  - **效果段正文清理**：`effectByDoc()` 注入上下文前剥离 `##` Markdown 标题记号，避免 Markdown 头喂给模型或混入本地摘要
+  - **打包版密钥**：README 说明 `exe 同级 data\kb-config.json` 的配置方式（便携目录不可写时回退 `%APPDATA%`）
+  - **打包自动检查密钥**：`npm run build` 增加 `prebuild` / `postbuild` 钩子（`scripts/prebuild-check.js` / `scripts/postbuild-copy.js`）——构建前强制校验 `.userdata/kb-config.json`（缺失且未设 `DEEPSEEK_API_KEY` 时中止并提示，可用 `KB_SKIP_CONFIG_CHECK=1` 放行）；构建后自动把配置复制进 `dist[(-new)]/win-unpacked/data/`，防止打包版再次漏配导致问答无法调用模型
 - `v1.5.1` — 工程目录整理
   - 清理根目录遗留调试脚本：20 个 `.tmp-*.js`（保留 `.tmp-regress.js` 回归用例）、14 个 `.py` 探针脚本（`.avtest*/`.avsrc/`.avfinal/`.avlist/`.dirlist*/`.dlheads/`.ghlist/`.wikitest/`.bulbatest/`.pageprobe/`.probe` 等）、`.tmp-qa200-results.json` 及 `.names.js` / `.probe.js` / `.strat.js` / `.trainers-list.json`
   - 清理可再生成的缓存与旧构建：`.cache/` / `.npm-cache/` / `.builder-cache/` / `npm-cache/`（electron-builder 与 npm 缓存，打包时自动重新生成）、`dist-new/`（EBUSY 临时输出目录）、`dist-v3/`（旧构建残骸，安装包已删；`win-unpacked/resources/app.asar` 曾被进程占用未删净，可在空闲时手动 `Remove-Item -Recurse -Force .\dist-v3`）

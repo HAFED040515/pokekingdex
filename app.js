@@ -135,8 +135,7 @@ let state = savedState || { caught: oldCaught };
 // 赤红内「初始宝可梦」子标签默认显示"未获得"：新账号时等同全部宝可梦，被确认后即从列表消失。
 let activeFilter = 'uncaught';
 let query = '';
-// 赤红内「全图鉴」子标签状态：未确认 / 已获得 + 类型 / 地区筛选 + 搜索。
-let secondaryFilter = 'unconfirmed';
+// 赤红内「全图鉴」子标签状态：类型 / 地区筛选 + 搜索（纯浏览，无捕获状态）。
 let secTypeFilter = '';
 let secRegionFilter = '';
 let secQuery = '';
@@ -211,12 +210,6 @@ function filteredMainList() {
   });
 }
 
-// 未确认集合动态计算：全图鉴（含管理新增/修改同步）中所有尚未捕获的宝可梦。一开始等于全部，确认后自动移出。
-function getUnconfirmed() {
-  const caught = getCaught();
-  return new Set(resolveAllPokedex().filter((pokemon) => !caught.has(pokemon.id)).map((pokemon) => pokemon.id));
-}
-
 // 类型中文名转 CSS 类名（用于配色）。
 function typeClass(name) {
   const map = { '一般': 'normal', '火': 'fire', '水': 'water', '电': 'electric', '草': 'grass', '冰': 'ice', '格斗': 'fighting', '毒': 'poison', '地面': 'ground', '飞行': 'flying', '超能': 'psychic', '虫': 'bug', '岩石': 'rock', '幽灵': 'ghost', '龙': 'dragon', '恶': 'dark', '钢': 'steel', '妖精': 'fairy' };
@@ -224,12 +217,15 @@ function typeClass(name) {
 }
 
 // 统一生成精灵卡片（赤红图鉴列表用）。
+// mode：main/starter 列表 = 显示勾选标记；obtained（全图鉴）= 仅展示，点击查看知识库资料。
 function cardHtml(pokemon, caught, mode = 'main') {
   const image = imageUrl(pokemon);
   const isCaught = caught.has(pokemon.id);
-  const mark = mode === 'unconfirmed' ? (isCaught ? '✓' : '!') : (isCaught ? '✓' : '·');
-  return `<article class="card ${isCaught ? 'caught' : 'uncaught'}" data-id="${pokemon.id}">
-    <div class="card-top"><span class="number">#${pokemon.id}</span><span class="check" data-toggle="${pokemon.id}" title="点击标记已确认">${mark}</span></div>
+  const reveal = mode !== 'obtained';
+  const checkHtml = reveal ? `<span class="check" data-toggle="${pokemon.id}" title="点击标记已确认">${isCaught ? '✓' : '·'}</span>` : '';
+  const cardCls = mode === 'obtained' ? 'card' : (isCaught ? 'card caught' : 'card uncaught');
+  return `<article class="${cardCls}" data-id="${pokemon.id}">
+    <div class="card-top"><span class="number">#${pokemon.id}</span>${checkHtml}</div>
     <div class="poke-icon">${image ? `<img src="${image}" data-remote="${remoteImageUrl(pokemon)}" alt="${pokemon.name || '宝可梦'}" loading="lazy" onerror="if(this.dataset.remote && this.src.indexOf(this.dataset.remote) < 0){this.src=this.dataset.remote}else{this.parentElement.classList.add('image-failed');this.remove()}">` : '<span>?</span>'}</div>
     <h4>${pokemon.name || '未命名宝可梦'}</h4>
     <div class="types">${(pokemon.types || []).map((t) => `<span class="type type-${typeClass(t)}">${t}</span>`).join('')}</div>
@@ -268,19 +264,12 @@ function populateSecondarySelects() {
 }
 
 // 赤红内「全图鉴」子标签：数据源为同步合并的全图鉴（含管理新增/修改/删除）。
-// 未确认列表一开始包含全部宝可梦（即尚未捕获的），确认后自动移出。已获得单独查看。
+// 纯展示：无捕获 / 确认逻辑，支持类型 / 地区筛选 + 搜索；点击卡片打开知识库资料。
 function renderSecondary() {
-  const caught = getCaught();
   const all = resolveAllPokedex();
   populateSecondarySelects();
-  const pending = all.filter((pokemon) => !caught.has(pokemon.id));
-  const obtained = all.filter((pokemon) => caught.has(pokemon.id));
-  const tip = $('#secViewTip');
-  if (tip) tip.textContent = `全图鉴共 ${all.length} 只宝可梦，按图鉴编号从小到大排列，初始全部处于“未确认”列表，点击卡片标记已确认后会自动移入“已获得”。`;
 
-  document.querySelectorAll('#fullPanel .filter').forEach((button) => button.classList.toggle('active', button.dataset.secfilter === secondaryFilter));
-
-  let list = secondaryFilter === 'caught' ? obtained : pending;
+  let list = all;
 
   // 按类型 / 地区进一步过滤。
   if (secTypeFilter || secRegionFilter) {
@@ -300,17 +289,15 @@ function renderSecondary() {
 
   const grid = $('#secondaryCaughtGrid');
   $('#secondaryCaughtEmpty').classList.toggle('hidden', list.length > 0);
-  $('#secondaryResultCount').textContent = `${list.length} 条`;
+  $('#secondaryResultCount').textContent = `显示 ${list.length} 条`;
 
   // 全图鉴统一按图鉴编号从小到大排列。
   list = [...list].sort((a, b) => a.id.localeCompare(b.id));
-  grid.innerHTML = list.map((pokemon) => cardHtml(pokemon, caught, 'obtained')).join('');
+  grid.innerHTML = list.map((pokemon) => cardHtml(pokemon, new Set(), 'obtained')).join('');
 
-  // 点击卡片打开详情弹窗；点击右上角圆圈直接标记/取消。
+  // 点击卡片 → 弹窗内展示知识库资料（无捕获标记）。
   document.querySelectorAll('#secondaryCaughtGrid .card').forEach((card) => {
-    card.onclick = () => openDetail(card.dataset.id);
-    const toggle = card.querySelector('[data-toggle]');
-    if (toggle) toggle.onclick = (event) => { event.stopPropagation(); toggleCaught(toggle.dataset.toggle); };
+    card.onclick = () => openDetail(card.dataset.id, { kb: true, noCaught: true });
   });
 }
 
@@ -320,7 +307,6 @@ function resetAll() {
   state = { caught: [] };
   activeFilter = 'uncaught';
   query = '';
-  secondaryFilter = 'unconfirmed';
   secTypeFilter = '';
   secRegionFilter = '';
   secQuery = '';
@@ -329,7 +315,6 @@ function resetAll() {
   $('#secTypeSelect').value = '';
   $('#secRegionSelect').value = '';
   document.querySelectorAll('#startersPanel .filter').forEach((button) => button.classList.toggle('active', button.dataset.filter === activeFilter));
-  document.querySelectorAll('#fullPanel .filter').forEach((button) => button.classList.toggle('active', button.dataset.secfilter === secondaryFilter));
   // 清理旧版本遗留的存储键。
   localStorage.removeItem('pokemon-caught');
   localStorage.removeItem('pokemon-evolution-chains');
@@ -347,8 +332,15 @@ function toggleCaught(id) {
   if (secondaryViewRendered) renderSecondary();
 }
 
-// 打开详情弹窗：展示精灵信息与进化链，提供标记/取消按钮。
-function openDetail(id) {
+// 打开详情弹窗：展示精灵信息与进化链。
+// opts.kb = 在全图鉴中点击 → 追加「知识库资料」区块；opts.noCaught = 全图鉴不显示捕获标记按钮。
+// lastDetailOpts 记住本次打开方式，进化链内点击其他精灵时沿用同一上下文（全图鉴→仍走全图鉴样式）。
+let lastDetailOpts = {};
+function openDetail(id, opts) {
+  opts = opts || {};
+  lastDetailOpts = opts;
+  const withKb = !!opts.kb;
+  const showCaughtToggle = !opts.noCaught;
   const pokemon = byId(id) || list.find((p) => p.id === id);
   if (!pokemon) return;
   const caught = getCaught();
@@ -357,18 +349,70 @@ function openDetail(id) {
   const regionText = pokemon.obtain === '进化' ? '进化' : (pokemon.region || '地区未知');
   const imgTag = image ? `<img src="${image}" data-remote="${remoteImageUrl(pokemon)}" alt="${pokemon.name || '宝可梦'}" onerror="if(this.dataset.remote && this.src.indexOf(this.dataset.remote) < 0){this.src=this.dataset.remote}else{this.parentElement.classList.add('image-failed');this.remove()}">` : '<span>?</span>';
 
+  const toggleBtn = showCaughtToggle ? `<div class="modal-action"><button class="modal-btn primary" id="modalToggleCaught">${isCaught ? '取消已确认' : '标记已确认'}</button></div>` : '';
+  const kbBlock = withKb ? '<div class="modal-kb"><h3>知识库资料</h3><div id="modalKbInfo" class="kb-loading"><span></span> 正在从本地知识库检索资料…</div></div>' : '';
+
   $('#modalBody').innerHTML = `
     <div class="modal-icon">${imgTag}</div>
     <div class="modal-number">#${pokemon.id}</div>
     <h2 id="detailName">${pokemon.name || '未命名宝可梦'}</h2>
     <div class="modal-meta">${(pokemon.types || []).map((t) => `<span class="modal-tag type type-${typeClass(t)}">${t}</span>`).join('')}<span class="modal-tag">${regionText}</span><span class="modal-tag">${pokemon.location || '地点未知'}</span></div>
     <div class="modal-evo"><h3>进化链</h3><div class="evo-row" id="modalEvoRow"><span class="modal-hint">加载中…</span></div></div>
-    <div class="modal-action"><button class="modal-btn primary" id="modalToggleCaught">${isCaught ? '取消已确认' : '标记已确认'}</button></div>
+    ${toggleBtn}${kbBlock}
   `;
 
   openModal();
-  $('#modalToggleCaught').onclick = () => { toggleCaught(pokemon.id); closeModal(); };
+  if (showCaughtToggle) $('#modalToggleCaught').onclick = () => { toggleCaught(pokemon.id); closeModal(); };
   renderEvolutionChain(pokemon);
+  if (withKb) {
+    if (window.kbAPI) loadKbInfo(pokemon.name, $('#modalKbInfo'));
+    else { $('#modalKbInfo').className = 'modal-nokb'; $('#modalKbInfo').innerHTML = '<div class="kb-error">知识库为桌面版离线功能，浏览器版无本地索引</div>'; }
+  }
+}
+
+// 知识库「按名称检索第一个匹配文档」→ 交给 loadKbByUid 渲染到指定容器。
+async function loadKbInfo(name, boxEl) {
+  if (!window.kbAPI) { boxEl.className = 'modal-nokb'; boxEl.innerHTML = '<div class="kb-error">知识库为桌面版离线功能，浏览器版无本地索引</div>'; return; }
+  try {
+    const hits = await window.kbAPI.search(String(name || '').trim(), 8);
+    if (!hits || !hits.length) { boxEl.className = 'modal-nokb'; boxEl.innerHTML = '<div class="kb-error">本地知识库中未找到「' + esc(name) + '」的资料</div>'; return; }
+    const core = (t) => (t || '').split(/[（(]/)[0];
+    const hit = hits.find((h) => core(h.title) === core(name)) || hits.find((h) => h.title.includes(core(name)) || core(name).includes(core(h.title))) || hits[0];
+    loadKbByUid(hit.doc, boxEl);
+  } catch (err) {
+    boxEl.className = 'modal-nokb';
+    boxEl.innerHTML = '<div class="kb-error">知识库资料加载失败：' + esc((err && err.message) || err) + '</div>';
+  }
+}
+
+// 渲染单篇知识库文档到弹窗区块；文档内 doc?uid= 链接在弹窗内继续跳转（不切走当前视图）。
+async function loadKbByUid(uid, boxEl) {
+  boxEl.className = 'kb-loading';
+  boxEl.innerHTML = '<span></span> 正在加载文档…';
+  let d;
+  try { d = await window.kbAPI.doc(String(uid || '')); } catch (err) { d = null; }
+  if (!d) { boxEl.className = 'modal-nokb'; boxEl.innerHTML = '<div class="kb-error">未找到该文档：' + esc(uid) + '</div>'; return; }
+  boxEl.className = 'kb-doc';
+  let html = '<div class="kb-doc-head"><span class="kb-doc-cat">' + esc(d.catCn || '') + '</span><h2>' + esc(d.title) + '</h2>' + (d.tags && d.tags.length ? '<div class="kb-doc-tags">' + d.tags.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>' : '') + '</div>';
+  html += kbFixImg(d.imgHtml || '');
+  html += d.statHtml || '';
+  html += '<div class="kb-doc-body">' + (d.bodyHtml || '<p>（无正文）</p>') + '</div>';
+  if (d.url) html += '<p class="kb-doc-src">原文：' + esc(d.url) + '</p>';
+  boxEl.innerHTML = html;
+  boxEl.querySelectorAll('a[href]').forEach((a) => {
+    const href = a.getAttribute('href') || '';
+    a.onclick = (e) => {
+      e.preventDefault();
+      if (/^doc\?uid=/.test(href)) {
+        let u = href.split('uid=')[1] || '';
+        try { u = decodeURIComponent(u); } catch (err) { /* keep */ }
+        loadKbByUid(u, boxEl);
+      } else if (/^https?:/.test(href)) {
+        if (window.kbAPI && window.kbAPI.openExternal) window.kbAPI.openExternal(href);
+        else window.open(href);
+      }
+    };
+  });
 }
 
 function openModal() {
@@ -394,7 +438,7 @@ function renderEvolutionChain(pokemon) {
       return `<div class="evo-node ${chainId === baseId ? 'current' : ''} ${caught.has(chainId) ? 'caught' : ''}" data-evoid="${chainId}" title="${match ? match.name : '#' + chainId}">${imgTag}</div>`;
     });
     row.innerHTML = nodes.join('<span class="evo-arrow">→</span>');
-    row.querySelectorAll('.evo-node').forEach((node) => { node.onclick = () => openDetail(node.dataset.evoid); });
+    row.querySelectorAll('.evo-node').forEach((node) => { node.onclick = () => openDetail(node.dataset.evoid, lastDetailOpts); });
   };
 
   if (chainIds) {
@@ -416,38 +460,36 @@ function updateStats() {
   $('#progressPercent').textContent = `${mainPercent}%`;
   $('#progressBar').style.width = `${mainPercent}%`;
 
-  // 全图鉴子标签进度：基于同步合并后的完整全图鉴（含管理新增/修改）。
-  const secAll = resolveAllPokedex();
-  const secTotal = secAll.length;
-  const secCount = [...caught].filter((id) => secAll.some((pokemon) => pokemon.id === id)).length;
-  const secPercent = secTotal ? Math.round((secCount / secTotal) * 100) : 0;
-  $('#secCaughtCount').textContent = secCount;
-  $('#secTotalCount').textContent = secTotal;
-  $('#secProgressPercent').textContent = `${secPercent}%`;
-  $('#secProgressBar').style.width = `${secPercent}%`;
-
   $('#allCount').textContent = mainTotal;
   $('#caughtFilterCount').textContent = mainCount;
   $('#uncaughtCount').textContent = Math.max(0, mainTotal - mainCount);
   $('#resultTitle').textContent = activeFilter === 'caught' ? '已获得' : activeFilter === 'uncaught' ? '未获得' : '全部宝可梦';
-
-  // 全图鉴徽标计数（纯数字，不渲染卡片，保证懒渲染下始终正确）。
-  const pending = [...getUnconfirmed()].map(byId).filter(Boolean);
-  const obtained = allSeed.filter((pokemon) => caught.has(pokemon.id));
-  $('#unconfirmedBadge').textContent = pending.length;
-  $('#secondaryUnconfirmedCount').textContent = pending.length;
-  $('#secondaryCaughtCount').textContent = obtained.length;
 }
 
 // 赤红子标签切换：初始宝可梦（277 清单） / 全图鉴（602 全图鉴）。
 function switchDexTab(tab) {
   document.querySelectorAll('#mainView .dex-tab').forEach((button) => button.classList.toggle('active', button.dataset.dextab === tab));
+  document.querySelectorAll('#redSubmenu .side-sub').forEach((button) => button.classList.toggle('active', button.dataset.dextab === tab));
   $('#startersPanel').classList.toggle('hidden', tab !== 'starters');
   $('#fullPanel').classList.toggle('hidden', tab !== 'full');
   if (tab === 'full' && !secondaryViewRendered) {
     secondaryViewRendered = true;
     renderSecondary();
   }
+}
+
+// 赤红子菜单展开/收起（并同步左侧箭头状态）：与「工具」交互一致。
+function redSubOpen() {
+  const sub = $('#redSubmenu');
+  if (sub) sub.classList.remove('hidden');
+  const el = document.querySelector('.side-link[data-view="main"]');
+  if (el) el.classList.add('open');
+}
+function redSubClose() {
+  const sub = $('#redSubmenu');
+  if (sub) sub.classList.add('hidden');
+  const el = document.querySelector('.side-link[data-view="main"]');
+  if (el) el.classList.remove('open');
 }
 
 // 「工具」子菜单展开/收起（并同步左侧箭头状态）
@@ -472,6 +514,8 @@ function switchView(view) {
   $('#toolsView').classList.toggle('hidden', view !== 'tools');
   // 「工具」下方子选项列表：进入工具时展开，切到其它视图时收起
   if (view === 'tools') toolsSubOpen(); else toolsSubClose();
+  // 「赤红」与工具一致：进入主视图展开子选项，切走收起
+  if (view === 'main') redSubOpen(); else redSubClose();
   if (view === 'king' && !kingRendered) {
     kingRendered = true;
     renderKing();
@@ -593,13 +637,15 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { 
 
 document.querySelectorAll('.side-link').forEach((link) => {
   link.onclick = () => {
-    if (link.dataset.view === 'tools') {
-      // 已在工具视图再点一次 → 收起子选项；否则进入工具视图并展开
-      const alreadyOpen = !document.getElementById('toolsSubmenu').classList.contains('hidden');
-      switchView('tools');
-      if (alreadyOpen) toolsSubClose();
+    const view = link.dataset.view;
+    if (view === 'tools' || view === 'main') {
+      // 已在当前视图再点一次 → 收起子选项；否则进入该视图并展开（「赤红」与「工具」一致）
+      const subId = view === 'tools' ? 'toolsSubmenu' : 'redSubmenu';
+      const alreadyOpen = !document.getElementById(subId).classList.contains('hidden');
+      switchView(view);
+      if (alreadyOpen) (view === 'tools' ? toolsSubClose : redSubClose)();
     } else {
-      switchView(link.dataset.view);
+      switchView(view);
     }
   };
 });
@@ -607,7 +653,6 @@ document.querySelectorAll('#mainView .dex-tab').forEach((button) => { button.onc
 $('#searchInput').oninput = (event) => { query = event.target.value.trim(); render(); };
 $('#secSearchInput').oninput = (event) => { secQuery = event.target.value.trim(); renderSecondary(); };
 document.querySelectorAll('#startersPanel .filter').forEach((button) => { button.onclick = () => { document.querySelector('#startersPanel .filter.active').classList.remove('active'); button.classList.add('active'); activeFilter = button.dataset.filter; render(); }; });
-document.querySelectorAll('#fullPanel .filter').forEach((button) => { button.onclick = () => { document.querySelector('#fullPanel .filter.active').classList.remove('active'); button.classList.add('active'); secondaryFilter = button.dataset.secfilter; renderSecondary(); }; });
 $('#secTypeSelect').onchange = (event) => { secTypeFilter = event.target.value; renderSecondary(); };
 $('#secRegionSelect').onchange = (event) => { secRegionFilter = event.target.value; renderSecondary(); };
 
@@ -1102,9 +1147,11 @@ function kbPara(text) {
   if (inCode) out.push('<pre>' + esc(codeBuf.join('\n')) + '</pre>');
   return out.join('\n');
 }
-// 文档图片相对路径 → 知识库目录
+// 文档图片相对路径 → 知识库目录；并为未标属性的图片补懒加载/异步解码，避免长文档一次性解码全部大图导致滚动卡顿。
 function kbFixImg(html) {
-  return String(html || '').replace(/src="img\//g, 'src="kb/img/').replace(/src='img\//g, "src='kb/img/");
+  return String(html || '')
+    .replace(/src="img\//g, 'src="kb/img/').replace(/src='img\//g, "src='kb/img/")
+    .replace(/<img(?![^>]*\bloading=)(?![^>]*\bdecoding=)/g, '<img loading="lazy" decoding="async"');
 }
 
 async function initKb() {
@@ -1121,6 +1168,7 @@ async function initKb() {
     kbGraphData = await window.kbAPI.graph();
   } catch (err) { $('#kbStats').textContent = '知识库加载失败'; }
   if (kbGraphData && kbGraphData.nodes) kgSetup();
+  kbWelcome();
 }
 
 function switchKbTab(tab) {
@@ -1215,6 +1263,17 @@ function kbAddMsg(role, html, cls) {
   chat.appendChild(div);
   chat.scrollTop = chat.scrollHeight;
   return div;
+}
+
+// 问答首屏欢迎语 + 常用问题快筛（点击即提问）
+const KB_QUICK = ['猛火特性的效果？', '全开猛撞的效果？', '喷火龙的种族值总和？', '十万伏特的威力？'];
+function kbWelcome() {
+  if (!$('#kbQaChat') || $('#kbQaChat').children.length) return;
+  const chips = KB_QUICK.map((q) => '<button class="kb-chip" data-q="' + esc(q) + '">' + esc(q) + '</button>').join('');
+  kbAddMsg('bot',
+    '<div class="welcome"><b>你好，我是知识库助手</b>' +
+    '<p>本地离线知识库收录招式 / 特性 / 宝可梦 / 道具资料，试试这样问：</p>' +
+    '<div class="kb-quick">' + chips + '</div></div>', 'welcome');
 }
 
 function kbSourceHTML(src) {
@@ -1413,7 +1472,7 @@ async function kbAsk() {
   $('#kbQaBtn').disabled = true;
   $('#kbQaInput').value = '';
   kbAddMsg('user', esc(q));
-  const typing = kbAddMsg('bot', '正在检索本地知识库并生成回答…', 'typing');
+  const typing = kbAddMsg('bot', '<b class="loading-dots"><i></i><i></i><i></i></b>正在检索本地知识库并生成回答…', 'typing');
   try {
     const r = await window.kbAPI.qa(q);
     const bubble = typing.querySelector('.bubble');
@@ -2279,6 +2338,9 @@ async function kbShowNodeInfo(i) {
 $('#kbQaBtn').onclick = kbAsk;
 $('#kbQaInput').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); kbAsk(); } });
 $('#kbQaChat').addEventListener('click', (e) => {
+  // 常用问题快筛：一键填入并提问
+  const chip = e.target.closest ? e.target.closest('.kb-chip') : null;
+  if (chip) { $('#kbQaInput').value = chip.dataset.q || ''; kbAsk(); return; }
   const a = e.target.closest ? e.target.closest('a') : null;
   if (!a || !window.kbAPI) return;
   // 来源条目: 本地文档打开知识库文档, 外链交给系统浏览器
@@ -2336,6 +2398,7 @@ $('#kbDocBack').onclick = kbDocBack;
 document.querySelectorAll('.kb-tab[data-kbtab]').forEach((b) => { b.onclick = () => switchKbTab(b.dataset.kbtab); });
 document.querySelectorAll('.tool-switch-btn').forEach((b) => { b.onclick = () => switchToolTab(b.dataset.tooltab); });
 document.querySelectorAll('#toolsSubmenu .side-sub').forEach((b) => { b.onclick = () => switchToolTab(b.dataset.tooltab); });
+document.querySelectorAll('#redSubmenu .side-sub').forEach((b) => { b.onclick = () => { switchView('main'); switchDexTab(b.dataset.dextab); }; });
 const kbCanvas = $('#kbGraphCanvas');
 kbCanvas.addEventListener('mousedown', kbGraphDown);
 kbCanvas.addEventListener('mousemove', kbGraphMove);

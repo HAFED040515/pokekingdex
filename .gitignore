@@ -4,6 +4,7 @@ npm-cache/
 .builder-cache/
 dist/
 dist-new/
+dist-new2/
 dist-v3/
 release/
 *.log

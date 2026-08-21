@@ -8,7 +8,12 @@
   "scripts": {
     "start": "electron .",
     "build": "electron-builder --win nsis",
-    "build:king": "node tools/build-king-data.js"
+    "prebuild": "node scripts/prebuild-check.js",
+    "postbuild": "node scripts/postbuild-copy.js",
+    "build:king": "node tools/build-king-data.js",
+    "sync:kb": "node scripts/sync-kb.js",
+    "sync:kb:fast": "node scripts/sync-kb.js --skip-rebuild",
+    "test:qa": "node scripts/qa-batch.js"
   },
   "devDependencies": {
     "electron": "^31.0.0",
@@ -35,9 +40,21 @@
       "king-img-map.json",
       "kb.js",
       "kb/**/*",
+      "!kb/raw/**/*",
+      "!kb/img/**/*",
       "images/**/*",
       "manifest.json",
       "sw.js"
+    ],
+    "extraResources": [
+      {
+        "from": "kb/raw",
+        "to": "kb/raw"
+      },
+      {
+        "from": "kb/img",
+        "to": "kb/img"
+      }
     ],
     "icon": "images/icon.png",
     "electronDist": "node_modules/electron/dist",
