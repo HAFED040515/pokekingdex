@@ -11,7 +11,7 @@
 </head>
 <body>
   <div class="bg-decor" aria-hidden="true"><img src="images/025.png" class="bg-mon bg-1" alt="" decoding="async" /><img src="images/001.png" class="bg-mon bg-2" alt="" decoding="async" /><img src="images/004.png" class="bg-mon bg-3" alt="" decoding="async" /><img src="images/007.png" class="bg-mon bg-4" alt="" decoding="async" /><img src="images/133.png" class="bg-mon bg-5" alt="" decoding="async" /><img src="images/094.png" class="bg-mon bg-6" alt="" decoding="async" /></div>
-  <aside class="sidebar"><div class="side-brand"><img class="side-brand-img" src="images/icon.png" alt="天王图鉴" /><span>天王图鉴</span></div><nav><button class="side-link active open" data-view="main">▦ <span>赤红</span><i class="side-arr">▸</i></button><div class="side-submenu" id="redSubmenu"><button class="side-sub active" data-dextab="starters"><i class="side-sub-dot"></i><span>初始宝可梦</span></button><button class="side-sub" data-dextab="full"><i class="side-sub-dot"></i><span>全图鉴</span></button></div><button class="side-link" data-view="king">♛ <span>天王对策</span></button><button class="side-link" data-view="kb">📚 <span>知识库</span></button><button class="side-link" data-view="tools">🧰 <span>工具</span><i class="side-arr">▸</i></button><div class="side-submenu hidden" id="toolsSubmenu"><button class="side-sub" data-tooltab="tm"><i class="side-sub-dot"></i><span>TM-技能机</span></button><button class="side-sub" data-tooltab="keyitem"><i class="side-sub-dot"></i><span>重要道具</span></button></div></nav></aside>
+  <aside class="sidebar"><div class="side-brand"><img class="side-brand-img" src="images/icon.png" alt="天王图鉴" /><span>天王图鉴</span></div><nav><button class="side-link active open" data-view="main">▦ <span>赤红</span><i class="side-arr">▸</i></button><div class="side-submenu" id="redSubmenu"><button class="side-sub active" data-dextab="starters"><i class="side-sub-dot"></i><span>初始宝可梦</span></button><button class="side-sub" data-dextab="full"><i class="side-sub-dot"></i><span>全图鉴</span></button></div><button class="side-link" data-view="king">♛ <span>天王对策</span></button><button class="side-link" data-view="kb">📚 <span>知识库</span></button><button class="side-link" data-view="docs">📄 <span>文档</span><i class="side-arr">▸</i></button><div class="side-submenu hidden" id="docsSubmenu"><button class="side-sub active" data-doctab="readme"><i class="side-sub-dot"></i><span>项目说明</span></button><button class="side-sub" data-doctab="arch"><i class="side-sub-dot"></i><span>架构文档</span></button></div><button class="side-link" data-view="tools">🧰 <span>工具</span><i class="side-arr">▸</i></button><div class="side-submenu hidden" id="toolsSubmenu"><button class="side-sub" data-tooltab="tm"><i class="side-sub-dot"></i><span>TM-技能机</span></button><button class="side-sub" data-tooltab="keyitem"><i class="side-sub-dot"></i><span>重要道具</span></button></div></nav></aside>
   <main class="app-shell">
     <header class="topbar">
       <div class="brand"><span class="brand-ball"><img src="images/icon.png" alt="宝可梦天王图鉴" /></span><div><p class="eyebrow">MY POKÉDEX · KING</p><h1>宝可梦天王图鉴</h1></div></div>
@@ -81,6 +81,7 @@
               <input type="range" id="kgDegCut" min="1" max="60" value="1"><span id="kgDegVal" class="kb-stat">1</span></label>
             <button class="kb-wbtn" id="kgLayoutBtn">重新布局</button>
             <button class="kb-wbtn" id="kgResetBtn">重置</button>
+            <button class="kb-wbtn" id="kgGovBtn" title="治理知识图谱：孤立点关联 / 合并节点 / 增删边">⚒ 治理</button>
             <span class="kb-stat" id="kgStat"></span>
             <span class="kb-graph-hint" id="kgHint">滚轮缩放 · 拖拽平移 · 点击查看详情 · 双击聚焦</span>
           </div>
@@ -98,8 +99,55 @@
             <div id="kbRelLg"></div>
           </div>
           <div id="kbGdDrawer" class="kb-gd-drawer hidden"></div>
+          <div id="kgGovPanel" class="kg-gov hidden">
+            <div class="kg-gov-head"><b>图谱治理</b><button class="kb-gd-close" id="kgGovClose" title="关闭">×</button></div>
+            <div class="kg-gov-tabs">
+              <button class="kg-gov-tab on" data-gov="iso">孤立点</button>
+              <button class="kg-gov-tab" data-gov="merge">合并</button>
+              <button class="kg-gov-tab" data-gov="edge">边</button>
+            </div>
+            <div class="kg-gov-body" id="kgGovIso">
+              <p class="kg-gov-tip">孤立节点没有任何连线。先在下方选择一个孤立节点，再关联到相关节点（保存后写回 kb/graph.json）。</p>
+              <div class="kg-gov-row"><span>孤立节点</span><input id="kgGovIsoIn" placeholder="搜索孤立节点…" autocomplete="off" /><div class="kg-gov-match" id="kgGovIsoMatch"></div></div>
+              <div class="kg-gov-row"><span>关联到</span><input id="kgGovTgtIn" placeholder="输入目标节点名称…" autocomplete="off" /><div class="kg-gov-match" id="kgGovTgtMatch"></div></div>
+              <div class="kg-gov-row"><span>关系</span><select id="kgGovIsoRel"><option>相关</option><option>属性</option><option>特性</option><option>进化</option><option>招式</option><option>树果属性</option></select></div>
+              <button class="admin-btn primary kg-gov-btn" id="kgGovIsoLink">关联选择节点</button>
+              <div class="kg-gov-list" id="kgGovIsoList"></div>
+            </div>
+            <div class="kg-gov-body hidden" id="kgGovMerge">
+              <p class="kg-gov-tip">合并两个节点：「保留」节点吸收「移除」节点的全部连线，移除节点被删除（边同时去重）。</p>
+              <div class="kg-gov-row"><span>保留</span><input id="kgGovKeepIn" placeholder="搜索节点…" autocomplete="off" /><div class="kg-gov-match" id="kgGovKeepMatch"></div></div>
+              <div class="kg-gov-row"><span>移除</span><input id="kgGovDropIn" placeholder="搜索节点…" autocomplete="off" /><div class="kg-gov-match" id="kgGovDropMatch"></div></div>
+              <button class="admin-btn primary kg-gov-btn" id="kgGovMergeBtn">合并节点</button>
+            </div>
+            <div class="kg-gov-body hidden" id="kgGovEdge">
+              <p class="kg-gov-tip">手工新增 / 删除连线；推荐在下方输入节点名过滤边列表。</p>
+              <div class="kg-gov-row"><span>节点A</span><input id="kgGovEAIn" placeholder="搜索节点…" autocomplete="off" /><div class="kg-gov-match" id="kgGovEAMatch"></div></div>
+              <div class="kg-gov-row"><span>节点B</span><input id="kgGovEBIn" placeholder="搜索节点…" autocomplete="off" /><div class="kg-gov-match" id="kgGovEBMatch"></div></div>
+              <div class="kg-gov-row"><span>关系</span><select id="kgGovERel"><option>相关</option><option>属性</option><option>特性</option><option>进化</option><option>招式</option><option>树果属性</option></select></div>
+              <button class="admin-btn primary kg-gov-btn" id="kgGovAddEdge">新增连线</button>
+              <div class="kg-gov-row"><span>过滤边</span><input id="kgGovEdgeF" placeholder="输入节点名过滤…" autocomplete="off" /></div>
+              <div class="kg-gov-list" id="kgGovEdgeList"></div>
+            </div>
+            <div class="kg-gov-save">
+              <button class="admin-btn primary" id="kgGovSave">保存到 kb/graph.json</button>
+              <span id="kgGovPwWrap" class="kg-gov-pw hidden"><input id="kgGovPw" type="password" placeholder="管理员密码" autocomplete="off" /><button class="admin-btn" id="kgGovPwBtn">解锁</button></span>
+              <span class="kg-gov-msg" id="kgGovMsg"></span>
+            </div>
+          </div>
         </div>
       </div>
+    </section>
+    <section class="content hidden" id="docsView">
+      <div class="section-heading">
+        <div><p class="eyebrow">文档</p><h3 id="docsViewTitle">项目说明（README）</h3></div>
+        <span class="kb-stats" id="docsStats"></span>
+      </div>
+      <div class="dex-tabs" role="tablist">
+        <button class="dex-tab active" data-doctab="readme">项目说明（README）</button>
+        <button class="dex-tab" data-doctab="arch">架构文档 · 知识图谱引擎</button>
+      </div>
+      <div id="docsShell" class="kb-doc kb-doc-md"></div>
     </section>
     <section class="content hidden" id="toolsView">
       <div class="section-heading">

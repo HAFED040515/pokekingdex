@@ -507,14 +507,31 @@ function toolsSubClose() {
   if (tl) tl.classList.remove('open');
 }
 
+// 「文档」子菜单展开/收起（并同步左侧箭头状态），与「工具」交互一致。
+function docsSubOpen() {
+  const sub = $('#docsSubmenu');
+  if (sub) sub.classList.remove('hidden');
+  const dl = document.querySelector('.side-link[data-view="docs"]');
+  if (dl) dl.classList.add('open');
+}
+function docsSubClose() {
+  const sub = $('#docsSubmenu');
+  if (sub) sub.classList.add('hidden');
+  const dl = document.querySelector('.side-link[data-view="docs"]');
+  if (dl) dl.classList.remove('open');
+}
+
 function switchView(view) {
   document.querySelectorAll('.side-link').forEach((link) => link.classList.toggle('active', link.dataset.view === view));
   $('#mainView').classList.toggle('hidden', view !== 'main');
   $('#kingView').classList.toggle('hidden', view !== 'king');
   $('#kbView').classList.toggle('hidden', view !== 'kb');
+  $('#docsView').classList.toggle('hidden', view !== 'docs');
   $('#toolsView').classList.toggle('hidden', view !== 'tools');
   // 「工具」下方子选项列表：进入工具时展开，切到其它视图时收起
   if (view === 'tools') toolsSubOpen(); else toolsSubClose();
+  // 「文档」与「工具」一致
+  if (view === 'docs') docsSubOpen(); else docsSubClose();
   // 「赤红」与工具一致：进入主视图展开子选项，切走收起
   if (view === 'main') redSubOpen(); else redSubClose();
   if (view === 'king' && !kingRendered) {
@@ -524,6 +541,10 @@ function switchView(view) {
   if (view === 'kb' && !kbRendered) {
     kbRendered = true;
     initKb();
+  }
+  if (view === 'docs' && !docsRendered) {
+    docsRendered = true;
+    renderDocs();
   }
   if (view === 'tools' && !toolsRendered) {
     toolsRendered = true;
@@ -648,12 +669,16 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { 
 document.querySelectorAll('.side-link').forEach((link) => {
   link.onclick = () => {
     const view = link.dataset.view;
-    if (view === 'tools' || view === 'main') {
-      // 已在当前视图再点一次 → 收起子选项；否则进入该视图并展开（「赤红」与「工具」一致）
-      const subId = view === 'tools' ? 'toolsSubmenu' : 'redSubmenu';
+    if (view === 'tools' || view === 'main' || view === 'docs') {
+      // 已在当前视图再点一次 → 收起子选项；否则进入该视图并展开（「赤红」「文档」「工具」一致）
+      const subId = view === 'tools' ? 'toolsSubmenu' : (view === 'docs' ? 'docsSubmenu' : 'redSubmenu');
       const alreadyOpen = !document.getElementById(subId).classList.contains('hidden');
       switchView(view);
-      if (alreadyOpen) (view === 'tools' ? toolsSubClose : redSubClose)();
+      if (alreadyOpen) {
+        if (view === 'tools') toolsSubClose();
+        else if (view === 'docs') docsSubClose();
+        else redSubClose();
+      }
     } else {
       switchView(view);
     }
@@ -1105,6 +1130,9 @@ let kbGraphData = null;      // 全量图谱 {nodes, edges, stats}
 let kg = null;               // {nodes, edges, adj:[[[v,rel],...]], deg:[]}
 let kgPos = [];              // 节点世界坐标 [[x,y],...]
 let kgHome = [];             // 分区布局锚点
+let kgVis = null;            // 每帧可见节点位图(Int8Array)
+let kgCol = null;            // 每帧节点颜色缓存
+let kgBgGrad = null, kgBgCW = 0, kgBgCH = 0;   // 背景渐变缓存
 let kgView = { x: 0, y: 0, k: 1 };   // 视口(原版: 屏幕=(世界+view)*k + W/2)
 let kgPick = -1, kgHover = -1;       // 选中 / 悬停节点
 let kgDown = null, kgMoved = 0;      // 拖拽状态
@@ -1260,6 +1288,83 @@ function renderTools() {
     toggleToolRegion(head.dataset.panel, head.dataset.region, head);
   });
   switchToolTab('tm');
+}
+
+// ---- 文档（左侧「文档」菜单：README 项目说明 + 架构文档 知识图谱引擎）----
+let docsRendered = false;
+const docsMarkdown = { readme: null, arch: null };
+// markdown 行内渲染：转义 + 粗体 / 行内代码 / 外链
+function mdInline(s) {
+  return esc(s)
+    .replace(/\*\*(.+?)\*\*/g, '<b>$1</b>')
+    .replace(/`([^`]+)`/g, '<code>$1</code>')
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+}
+// 完整 markdown 渲染：标题 / 表格 / 代码块 / 列表 / 引用 / 水平线 / 段落（含转义，杜绝注入）
+function kbDocMd(text) {
+  const lines = String(text == null ? '' : text).replace(/\r/g, '').split('\n');
+  const out = [];
+  let inCode = false, codeBuf = [];
+  for (let i = 0; i < lines.length; i++) {
+    const ln = lines[i];
+    if (/^```/.test(ln)) {
+      if (inCode) { out.push('<pre>' + esc(codeBuf.join('\n')) + '</pre>'); codeBuf = []; inCode = false; }
+      else inCode = true;
+      continue;
+    }
+    if (inCode) { codeBuf.push(ln); continue; }
+    const s = ln.trim();
+    if (!s) continue;
+    if (/^-{3,}$/.test(s) || /^\*{3,}$/.test(s)) { out.push('<hr/>'); continue; }
+    if (/^>\s?/.test(s)) { out.push('<blockquote>' + mdInline(s.replace(/^>\s?/, '')) + '</blockquote>'); continue; }
+    const hm = s.match(/^(#{1,4})\s+(.*)$/);
+    if (hm) { const lv = Math.min(hm[1].length, 3) + 1; out.push('<h' + lv + '>' + mdInline(hm[2]) + '</h' + lv + '>'); continue; }
+    // 表格：| a | b | 表头 + | --- | --- | 分隔行
+    if (/^\|/.test(ln) && i + 1 < lines.length && /^\|[\s:|-]+\|?$/.test(lines[i + 1].trim())) {
+      const rows = [ln];
+      let j = i + 2;
+      while (j < lines.length && /^\|/.test(lines[j]) && lines[j].trim() !== '') { rows.push(lines[j]); j++; }
+      const cells = (row) => row.split('|').slice(1, -1).map((c) => mdInline(c.trim()));
+      const head = cells(rows[0]);
+      out.push('<table><thead><tr>' + head.map((c) => '<th>' + c + '</th>').join('') + '</tr></thead><tbody>' +
+        rows.map((r) => '<tr>' + cells(r).map((c) => '<td>' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table>');
+      i = j - 1;
+      continue;
+    }
+    if (/^[-*•]\s+/.test(s)) { out.push('<li>' + mdInline(s.replace(/^[-*•]\s+/, '')) + '</li>'); continue; }
+    if (/^\s*\d+[.、)]\s+/.test(s)) { out.push('<li>' + mdInline(s.replace(/^\s*\d+[.、)]\s+/, '')) + '</li>'); continue; }
+    out.push('<p>' + mdInline(s) + '</p>');
+  }
+  if (inCode) out.push('<pre>' + esc(codeBuf.join('\n')) + '</pre>');
+  // 连续 <li> 合并为单个 <ul>
+  const grouped = [];
+  for (const item of out) {
+    if (/^<li>/.test(item) && grouped.length && /<li>/.test(grouped[grouped.length - 1])) grouped[grouped.length - 1] += item;
+    else grouped.push(item);
+  }
+  return grouped.map((g) => (/^<li>/.test(g) ? '<ul>' + g + '</ul>' : g)).join('\n');
+}
+function switchDocTab(name) {
+  document.querySelectorAll('#docsView .dex-tab').forEach((b) => b.classList.toggle('active', b.dataset.doctab === name));
+  document.querySelectorAll('#docsSubmenu .side-sub').forEach((b) => b.classList.toggle('active', b.dataset.doctab === name));
+  $('#docsViewTitle').textContent = name === 'arch' ? '架构文档 · 知识图谱引擎' : '项目说明（README）';
+  const shell = $('#docsShell');
+  if (!shell) return;
+  if (!window.docAPI) { shell.innerHTML = '<p class="view-tip">文档需在桌面版（Electron）中查看。</p>'; return; }
+  const md = docsMarkdown[name];
+  shell.innerHTML = md == null
+    ? '<div class="kb-loading"><span></span> 加载文档…</div>'
+    : '<div class="md-body">' + (md === '' ? '<p>（文档内容为空）</p>' : kbDocMd(md)) + '</div>';
+}
+async function renderDocs() {
+  if (!window.docAPI) { switchDocTab('readme'); return; }
+  try {
+    const [r, a] = await Promise.all([window.docAPI.readDoc('readme'), window.docAPI.readDoc('arch')]);
+    docsMarkdown.readme = r && r.ok ? r.md : '';
+    docsMarkdown.arch = a && a.ok ? a.md : '';
+    if (r && r.ok && a && a.ok) $('#docsStats').textContent = '已加载 2 篇文档';
+  } catch (err) { /* 保持空态 */ }
+  switchDocTab('readme');
 }
 
 // ---- 问答（原版聊天流：气泡 + 打字机 + [n] 引用 + 来源折叠 + 内嵌子图）----
@@ -1537,6 +1642,46 @@ function kbDocBack() {
   $('#kbDocBox').classList.add('hidden');
   $('#kbSearchResult').classList.remove('hidden');
 }
+// 文档 HTML 组装（问答 / 检索 / 图谱抽屉共用）
+function kbDocHtml(d) {
+  let html = '<div class="kb-doc-head"><span class="kb-doc-cat">' + esc(d.catCn || '') + '</span><h2>' + esc(d.title) + '</h2>' + (d.tags && d.tags.length ? '<div class="kb-doc-tags">' + d.tags.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>' : '') + '</div>';
+  html += kbFixImg(d.imgHtml || '');
+  html += d.statHtml || '';
+  html += '<div class="kb-doc-body">' + (d.bodyHtml || '<p>（无正文）</p>') + '</div>';
+  if (d.url) html += '<p class="kb-doc-src">原文：' + esc(d.url) + '</p>';
+  return html;
+}
+// 按 uid（"cat::名字"，同图谱节点 id 与 kb-index docs 键）查找图谱节点下标
+function kbNodeIndexByUid(uid) {
+  const g = kbGraphData;
+  if (!g || !g.nodes) return -1;
+  const q = String(uid || '');
+  for (let i = 0; i < g.nodes.length; i++) if (g.nodes[i].id === q) return i;
+  return -1;
+}
+// 文档内部链接绑定：doc?uid= 在图谱上下文内接力打开，https 走系统浏览器
+function kbBindDocLinks(host) {
+  if (!host) return;
+  host.querySelectorAll('a[href]').forEach((a) => {
+    const href = a.getAttribute('href') || '';
+    a.onclick = (e) => {
+      e.preventDefault();
+      if (/^doc\?uid=/.test(href)) {
+        let uid = href.split('uid=')[1] || '';
+        try { uid = decodeURIComponent(uid); } catch (err) { /* keep */ }
+        const idx = kbNodeIndexByUid(uid);
+        // 处于图谱页且抽屉可见 → 在图谱内接力显示；否则走检索页文档
+        const gp = $('#kbGraphPanel');
+        const dr = $('#kbGdDrawer');
+        if (idx >= 0 && gp && !gp.classList.contains('hidden') && dr && !dr.classList.contains('hidden')) kbShowNodeDoc(idx);
+        else openKbDoc(uid);
+      } else if (/^https?:/.test(href)) {
+        if (window.kbAPI && window.kbAPI.openExternal) window.kbAPI.openExternal(href);
+        else window.open(href);
+      }
+    };
+  });
+}
 async function openKbDoc(uid) {
   if (!window.kbAPI) return;
   // 文档面板位于「检索」tab：其他 tab 触发时自动切换到检索视图
@@ -1548,26 +1693,27 @@ async function openKbDoc(uid) {
   let d;
   try { d = await window.kbAPI.doc(uid); } catch (err) { d = null; }
   if (!d) { $('#kbDocBody').innerHTML = '<div class="kb-error">未找到该文档：' + esc(uid) + '</div>'; return; }
-  let html = '<div class="kb-doc-head"><span class="kb-doc-cat">' + esc(d.catCn || '') + '</span><h2>' + esc(d.title) + '</h2>' + (d.tags && d.tags.length ? '<div class="kb-doc-tags">' + d.tags.map((t) => '<span>' + esc(t) + '</span>').join('') + '</div>' : '') + '</div>';
-  html += kbFixImg(d.imgHtml || '');
-  html += d.statHtml || '';
-  html += '<div class="kb-doc-body">' + (d.bodyHtml || '<p>（无正文）</p>') + '</div>';
-  if (d.url) html += '<p class="kb-doc-src">原文：' + esc(d.url) + '</p>';
-  $('#kbDocBody').innerHTML = html;
-  $('#kbDocBody').querySelectorAll('a[href]').forEach((a) => {
-    const href = a.getAttribute('href') || '';
-    a.onclick = (e) => {
-      e.preventDefault();
-      if (/^doc\?uid=/.test(href)) {
-        let uid = href.split('uid=')[1] || '';
-        try { uid = decodeURIComponent(uid); } catch (err) { /* keep */ }
-        openKbDoc(uid);
-      } else if (/^https?:/.test(href)) {
-        if (window.kbAPI && window.kbAPI.openExternal) window.kbAPI.openExternal(href);
-        else window.open(href);
-      }
-    };
-  });
+  $('#kbDocBody').innerHTML = kbDocHtml(d);
+  kbBindDocLinks($('#kbDocBody'));
+}
+// 图谱内查看文档：点击图谱节点时留在图谱页，文档展示在右侧抽屉（不再强制跳回检索 tab）
+async function kbShowNodeDoc(i) {
+  const box = kbGdShow();
+  if (!box || !kg || i < 0) return;
+  const n = kg.nodes[i];
+  box.classList.add('kb-gd-wide');
+  box.innerHTML = '<button class="kb-gd-back" id="kbGdBack" title="返回详情">‹</button><button class="kb-gd-close" title="关闭">×</button><div class="kb-gd-doc" id="kbGdDocBody"><div class="kb-gd-doc-load">加载文档…</div></div>';
+  const back = $('#kbGdBack');
+  if (back) back.onclick = () => kbShowNodeInfo(i);
+  const c = box.querySelector('.kb-gd-close');
+  if (c) c.onclick = kbGdHide;
+  let d;
+  try { d = await window.kbAPI.doc(String(n.id)); } catch (err) { d = null; }
+  const body = $('#kbGdDocBody');
+  if (!body) return;
+  if (!d) { body.innerHTML = '<div class="kb-error">未找到该文档：' + esc(n.id) + '</div>'; return; }
+  body.innerHTML = kbDocHtml(d);
+  kbBindDocLinks(body);
 }
 
 // ---- 知识图谱 · 原版全量引擎（分区布局，全部节点一次显示） ----
@@ -1631,18 +1777,19 @@ function kgAssignHome() {
   }
 }
 function kgLayout(iters) {
-  const edgeK = 0.10, homeK = 0.05;
+  // 热点缓存: 内联 loop 避免对 edges 的迭代器/解构开销; edgeK 略上调以在更少迭代里收敛
+  const edgeK = 0.12, homeK = 0.05, edges = kg.edges, pos = kgPos, home = kgHome, N = pos.length;
   for (let it = 0; it < iters; it++) {
-    for (const e of kg.edges) {
-      const a = kgPos[e.source], b = kgPos[e.target];
+    for (let k = 0; k < edges.length; k++) {
+      const e = edges[k], a = pos[e.source], b = pos[e.target];
       const dx = b[0] - a[0], dy = b[1] - a[1];
-      const d = Math.hypot(dx, dy) || 1, f = edgeK * Math.min(1, 30 / d);
+      const d = Math.sqrt(dx * dx + dy * dy) || 1, f = edgeK * (d > 30 ? 30 / d : 1);
       a[0] += dx / d * f; a[1] += dy / d * f; b[0] -= dx / d * f; b[1] -= dy / d * f;
     }
-    for (let i = 0; i < kgPos.length; i++) { kgPos[i][0] += (kgHome[i][0] - kgPos[i][0]) * homeK; kgPos[i][1] += (kgHome[i][1] - kgPos[i][1]) * homeK; }
+    for (let i = 0; i < N; i++) { pos[i][0] += (home[i][0] - pos[i][0]) * homeK; pos[i][1] += (home[i][1] - pos[i][1]) * homeK; }
   }
 }
-function kgInitLayout() { kgPos = kg.nodes.map(() => [0, 0]); kgAssignHome(); kgHome = kgPos.map(p => [p[0], p[1]]); kgLayout(120); kgOrder = null; kgClustCache = null; }
+function kgInitLayout() { kgPos = kg.nodes.map(() => [0, 0]); kgAssignHome(); kgHome = kgPos.map(p => [p[0], p[1]]); kgLayout(80); kgOrder = null; kgClustCache = null; }
 function kgSetup() {
   if (kg) return;
   const g = kbGraphData;
@@ -1841,28 +1988,46 @@ function kbRedraw() {
   ctx.clearRect(0, 0, kgCW, kgCH);
   if (!kg || !kgPos.length) return;
   if (kgMode === '3d') { kgDraw3D(ctx); return; }   // 3D 球面视图走独立绘制
-  // 星空渐变背景
-  const grd = ctx.createRadialGradient(kgCW / 2, kgCH * 0.4, 0, kgCW / 2, kgCH * 0.4, Math.max(kgCW, kgCH) * 0.9);
-  grd.addColorStop(0, '#131c3a'); grd.addColorStop(1, '#0b1020');
-  ctx.fillStyle = grd; ctx.fillRect(0, 0, kgCW, kgCH);
+  // 星空渐变背景(画布尺寸不变时复用, 避免每帧重建)
+  if (!kgBgGrad || kgBgCW !== kgCW || kgBgCH !== kgCH) {
+    kgBgGrad = ctx.createRadialGradient(kgCW / 2, kgCH * 0.4, 0, kgCW / 2, kgCH * 0.4, Math.max(kgCW, kgCH) * 0.9);
+    kgBgGrad.addColorStop(0, '#131c3a'); kgBgGrad.addColorStop(1, '#0b1020');
+    kgBgCW = kgCW; kgBgCH = kgCH;
+  }
+  ctx.fillStyle = kgBgGrad; ctx.fillRect(0, 0, kgCW, kgCH);
   kgDrawStars(ctx);
   // 低缩放聚合: 只画聚合圆(世界坐标网格缓存, 平移不重建)
   if (kgClusterMode()) { kgBuildClusters(); kgDrawClusters(ctx); return; }
   kgClusters = null;
   const focus = kgFocusSet();
+  // ---- 每帧预计算: 可见位图 / 节点颜色 / 屏幕投影(避免逐边调用函数与解构) ----
+  const N = kg.nodes.length;
+  kgVis = new Int8Array(N); kgCol = new Array(N);
+  const MARGIN = 60;
+  for (let i = 0; i < N; i++) {
+    kgVis[i] = kgNodeVisible(i) ? 1 : 0;
+    kgCol[i] = kgNodeColor(kg.nodes[i]);
+  }
+  const px = new Float32Array(N), py = new Float32Array(N), pos = kgPos, vx = kgView.x, vy = kgView.y, vk = kgView.k;
+  const cx0 = kgCW / 2, cy0 = kgCH / 2;
+  for (let i = 0; i < N; i++) { px[i] = (pos[i][0] + vx) * vk + cx0; py[i] = (pos[i][1] + vy) * vk + cy0; }
   // ---- 边 ----
   ctx.lineCap = 'round';
-  for (const e of kg.edges) {
-    if (kgFilterRel.has(e.rel)) continue;
+  const edges = kg.edges, vis = kgVis, col = kgCol, filtRel = kgFilterRel;
+  const x0m = -MARGIN, y0m = -MARGIN, x1m = kgCW + MARGIN, y1m = kgCH + MARGIN;
+  for (let k = 0; k < edges.length; k++) {
+    const e = edges[k];
+    if (filtRel.has(e.rel)) continue;
     const i0 = e.source, i1 = e.target;
-    if (!kgNodeVisible(i0) || !kgNodeVisible(i1)) continue;
-    let hi = false, dim = false;
-    if (focus) { const a = focus.has(i0), b = focus.has(i1); if (!a || !b) dim = true; else hi = true; }
-    const ax = sxP(kgPos[i0]), ay = syP(kgPos[i0]), bx = sxP(kgPos[i1]), by = syP(kgPos[i1]);
-    if (ax < -60 || ay < -60 || bx < -60 || by < -60 || ax > kgCW + 60 || ay > kgCH + 60 || bx > kgCW + 60 || by > kgCH + 60) continue;
-    const c0 = kgNodeColor(kg.nodes[i0]), c1 = kgNodeColor(kg.nodes[i1]);
+    if (!vis[i0] || !vis[i1]) continue;
+    let hi = false;
+    // 聚焦时只画聚焦边(选点及其邻居), 其余 dim 边原为 alpha 0.12 几乎不可见, 直接跳过可省 99% 工作量
+    if (focus) { if (!focus.has(i0) || !focus.has(i1)) continue; hi = true; }
+    const ax = px[i0], ay = py[i0], bx = px[i1], by = py[i1];
+    if (ax < x0m || ay < y0m || bx < x0m || by < y0m || ax > x1m || ay > y1m || bx > x1m || by > y1m) continue;
+    const c0 = col[i0], c1 = col[i1];
     ctx.lineWidth = (e.rel === '进化') ? (hi ? 2.2 : 1.4) : (hi ? 1.6 : 0.9);
-    ctx.globalAlpha = dim ? KG_DIM : (hi ? 0.95 : 0.5);
+    ctx.globalAlpha = hi ? 0.95 : 0.5;
     const fancy = kgView.k > 1.15;   // 放大到更高倍数才启用渐变/曲线(总览/常规放大省性能)
     if (!kgLofi && (hi || (e.rel === '进化' && fancy))) {
       const g = ctx.createLinearGradient(ax, ay, bx, by);
@@ -1873,7 +2038,7 @@ function kbRedraw() {
     ctx.beginPath(); ctx.moveTo(ax, ay);
     if (!kgLofi && e.rel === '进化' && fancy) {
       const mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay;
-      const d = Math.hypot(dx, dy) || 1, off = Math.min(30, d * 0.16);
+      const d = Math.sqrt(dx * dx + dy * dy) || 1, off = Math.min(30, d * 0.16);
       ctx.quadraticCurveTo(mx - dy / d * off, my + dx / d * off, bx, by);
     } else { ctx.lineTo(bx, by); }
     ctx.stroke(); ctx.setLineDash([]);
@@ -1882,9 +2047,10 @@ function kbRedraw() {
   // ---- 节点(按 y 顺序绘制; 平移缩放不改世界坐标 -> 顺序稳定, 布局重建后重排) ----
   if (!kgOrder) kgOrder = kg.nodes.map((_, i) => i).sort((a, b) => kgPos[a][1] - kgPos[b][1]);
   const order = kgOrder;
-  for (const i of order) {
-    if (!kgNodeVisible(i)) continue;
-    const x = sxP(kgPos[i]), y = syP(kgPos[i]);
+  for (let oi = 0; oi < order.length; oi++) {
+    const i = order[oi];
+    if (!vis[i]) continue;
+    const x = px[i], y = py[i];
     if (x < -24 || x > kgCW + 24 || y < -24 || y > kgCH + 24) continue;
     const sel = (i === kgPick || i === kgHover);
     let dim = false;
@@ -2237,7 +2403,7 @@ function kbGraphUp(ev) {
   else kbGdHide();
   kbRedraw();
 }
-// 点击节点直接打开：属性→抽屉类型视图；本地文档→直接打开；外链→系统浏览器；其余→详情抽屉
+// 点击节点直接打开：属性→抽屉类型视图；本地文档→图谱内抽屉查看文档；外链→系统浏览器；其余→详情抽屉
 function kbOpenNode(i) {
   if (!kg || i < 0) return;
   const n = kg.nodes[i];
@@ -2247,7 +2413,7 @@ function kbOpenNode(i) {
     return;
   }
   if (n.id) {
-    openKbDoc(String(n.id));   // graph 节点 id 即完整文档 uid（"cat::名字"）
+    kbShowNodeDoc(i);   // 图谱内查看文档（节点 id 即完整文档 uid "cat::名字"），不跳离图谱页
     return;
   }
   kbShowNodeInfo(i);
@@ -2300,7 +2466,13 @@ async function kbShowNodeInfo(i) {
     box.innerHTML = html;
     const c2 = box.querySelector('.kb-gd-close');
     if (c2) c2.onclick = kbGdHide;
-    box.querySelectorAll('.kb-type-item').forEach((el) => { el.onclick = () => openKbDoc(el.dataset.uid); });
+    box.querySelectorAll('.kb-type-item').forEach((el) => {
+      el.onclick = () => {
+        const idx = kbNodeIndexByUid(el.dataset.uid);
+        if (idx >= 0 && kg) kbShowNodeDoc(idx);   // 图谱内查看，不跳离图谱页
+        else openKbDoc(el.dataset.uid);
+      };
+    });
     return;
   }
   const info = n.info || {};
@@ -2342,9 +2514,258 @@ async function kbShowNodeInfo(i) {
   if (c) c.onclick = kbGdHide;
   box.querySelectorAll('.kb-gd-nb').forEach((a) => { a.onclick = () => kgFocusNode(+a.dataset.i); });
   const btn = $('#kbGdDocBtn');
-  if (btn) btn.onclick = () => openKbDoc(n.id);
+  if (btn) btn.onclick = () => kbShowNodeDoc(i);   // 图谱内查看文档，不跳离图谱页
   const ebtn = $('#kbGdExtBtn');
   if (ebtn) ebtn.onclick = () => { if (window.kbAPI && window.kbAPI.openExternal) window.kbAPI.openExternal(n.url); };
+}
+
+// ---- 知识图谱治理（孤立点关联 / 合并节点 / 手工增删边）----
+const kgGovPick = { iso: -1, tgt: -1, keep: -1, drop: -1, ea: -1, eb: -1 };
+let kgGovDirty = false;
+
+function kgGovMsg(text, isErr) {
+  const m = $('#kgGovMsg');
+  if (!m) return;
+  m.textContent = text || '';
+  m.classList.toggle('err', !!isErr);
+}
+// 按名称/id 搜索节点；pool='iso' 只搜孤立节点（deg=0）
+function kgGovSearch(term, maxN, pool) {
+  const t = String(term || '').trim().toLowerCase();
+  const res = [];
+  if (!kg) return res;
+  for (let i = 0; i < kg.nodes.length && res.length < (maxN || 8); i++) {
+    if (pool === 'iso' && kg.deg[i] > 0) continue;
+    const n = kg.nodes[i];
+    if ((n.name || '').toLowerCase().includes(t) || (n.id || '').toLowerCase().includes(t)) res.push({ i, n });
+  }
+  return res;
+}
+function kgGovRenderMatches(box, list) {
+  if (!box) return;
+  box.innerHTML = '';
+  list.forEach(({ i, n }) => {
+    const b = document.createElement('button');
+    b.className = 'kg-gov-m';
+    b.innerHTML = esc(n.name) + ' <em>' + esc(KG_CAT_CN[n.cat] || n.cat || '') + '</em>';
+    b.dataset.i = i;
+    box.appendChild(b);
+  });
+}
+// 为治理面板的节点选择输入框绑定「输入即搜 + 点击选定」
+function kgGovBindPick(inputId, matchId, key, pool) {
+  const input = $(inputId), match = $(matchId);
+  if (!input || !match) return;
+  input.addEventListener('input', () => kgGovRenderMatches(match, kgGovSearch(input.value, 8, pool)));
+  match.addEventListener('click', (e) => {
+    const b = e.target.closest('.kg-gov-m');
+    if (!b || !kg) return;
+    const i = +b.dataset.i;
+    if (!kg.nodes[i]) return;
+    kgGovPick[key] = i;
+    input.value = kg.nodes[i].name;
+    match.innerHTML = '';
+    kgGovRefreshBtnState();
+  });
+}
+function kgGovRefreshBtnState() {
+  const linkBtn = $('#kgGovIsoLink');
+  if (linkBtn) {
+    const ok = kgGovPick.iso >= 0 && kgGovPick.tgt >= 0 && kgGovPick.iso !== kgGovPick.tgt;
+    linkBtn.disabled = !ok;
+    linkBtn.textContent = ok ? '关联 → ' + kg.nodes[kgGovPick.tgt].name : '请选择孤立节点与目标节点';
+  }
+  const mergeBtn = $('#kgGovMergeBtn');
+  if (mergeBtn) mergeBtn.disabled = !(kgGovPick.keep >= 0 && kgGovPick.drop >= 0 && kgGovPick.keep !== kgGovPick.drop);
+  const addBtn = $('#kgGovAddEdge');
+  if (addBtn) addBtn.disabled = !(kgGovPick.ea >= 0 && kgGovPick.eb >= 0 && kgGovPick.ea !== kgGovPick.eb);
+}
+function kgGovRenderIsoList() {
+  const box = $('#kgGovIsoList');
+  if (!box || !kg) return;
+  const f = String(($('#kgGovIsoIn').value) || '').trim().toLowerCase();
+  const iso = [];
+  for (let i = 0; i < kg.nodes.length; i++) if (!kg.deg[i]) iso.push(i);
+  const cnt = $('#kgGovIsoCount');
+  if (cnt) cnt.textContent = iso.length;
+  const list = iso.filter((i) => !f || (kg.nodes[i].name || '').toLowerCase().includes(f));
+  box.innerHTML = list.length
+    ? list.map((i) => '<div class="kg-gov-iso' + (kgGovPick.iso === i ? ' on' : '') + '" data-i="' + i + '"><span>' + esc(kg.nodes[i].name) + '</span><em>' + esc(KG_CAT_CN[kg.nodes[i].cat] || kg.nodes[i].cat || '') + '</em></div>').join('')
+    : '<p class="kg-gov-tip">' + (f ? '没有匹配的孤立节点' : '当前没有孤立节点，很干净。') + '</p>';
+}
+function kgGovRenderEdges() {
+  const box = $('#kgGovEdgeList');
+  if (!box || !kg) return;
+  const f = String(($('#kgGovEdgeF').value) || '').trim().toLowerCase();
+  const rows = [];
+  for (let i = 0; i < kg.edges.length && rows.length < 200; i++) {
+    const e = kg.edges[i];
+    const na = kg.nodes[e.source], nb = kg.nodes[e.target];
+    if (!na || !nb) continue;
+    if (f && !((na.name || '').toLowerCase().includes(f) || (nb.name || '').toLowerCase().includes(f))) continue;
+    rows.push({ i, e, na, nb });
+  }
+  box.innerHTML = rows.length
+    ? rows.map((r) => '<div class="kg-gov-edge" data-ei="' + r.i + '"><span>' + esc(r.na.name) + ' —' + esc(r.e.rel) + '→ ' + esc(r.nb.name) + '</span><button title="删除该边">删除</button></div>').join('')
+    : '<p class="kg-gov-tip">' + (f ? '没有匹配的边' : '暂无边') + '</p>';
+  box.querySelectorAll('.kg-gov-edge').forEach((el) => {
+    const btn = el.querySelector('button');
+    if (btn) btn.onclick = () => kgGovDelEdge(+el.dataset.ei);
+  });
+}
+function kgGovRefresh() {
+  if (!kg) return;
+  kgGovRenderIsoList();
+  kgGovRenderEdges();
+  kgGovRefreshBtnState();
+  const st = $('#kgStat');
+  if (st) st.textContent = kg.nodes.length + ' 节点 · ' + kg.edges.length + ' 边';
+}
+function kgGovToggle() {
+  const p = $('#kgGovPanel');
+  if (!p) return;
+  const open = p.classList.contains('hidden');
+  p.classList.toggle('hidden', !open);
+  if (open) { kgGovMsg(''); kgGovRefresh(); }
+}
+function kgGovClose() {
+  const p = $('#kgGovPanel');
+  if (p) p.classList.add('hidden');
+}
+function kgGovSwitchTab(t) {
+  document.querySelectorAll('.kg-gov-tab').forEach((b) => b.classList.toggle('on', b.dataset.gov === t));
+  $('#kgGovIso').classList.toggle('hidden', t !== 'iso');
+  $('#kgGovMerge').classList.toggle('hidden', t !== 'merge');
+  $('#kgGovEdge').classList.toggle('hidden', t !== 'edge');
+  if (t === 'edge') kgGovRenderEdges();
+}
+// 编辑后重建图谱（邻接/统计/布局/筛选栏），视图回退到分区（力导/3D 计算成本高且数据已变）
+function kgGovRebuild(preferSub) {
+  if (!kg) return;
+  kbGraphData = { nodes: kg.nodes, edges: kg.edges, stats: { nodes: kg.nodes.length, edges: kg.edges.length } };
+  kg = null;
+  kgSetup();
+  kgSetView(preferSub && kgMode === 'part' && kgPick >= 0 ? 'sub' : 'part');
+  kgGovRefresh();
+}
+function kgGovLinkIso() {
+  const a = kgGovPick.iso, b = kgGovPick.tgt;
+  if (!kg || a < 0 || b < 0 || a === b) return;
+  const rel = $('#kgGovIsoRel').value || '相关';
+  kg.edges.push({ source: a, target: b, rel });
+  kgGovDirty = true;
+  kgGovMsg('已关联：' + kg.nodes[a].name + ' ——' + rel + '→ ' + kg.nodes[b].name);
+  kgGovRebuild(false);
+  kgGovPick.iso = -1; kgGovPick.tgt = -1;
+  $('#kgGovIsoIn').value = ''; $('#kgGovTgtIn').value = ''; $('#kgGovIsoMatch').innerHTML = ''; $('#kgGovTgtMatch').innerHTML = '';
+  kgGovRefresh();
+}
+function kgGovMerge() {
+  const keep = kgGovPick.keep, drop = kgGovPick.drop;
+  if (!kg || keep < 0 || drop < 0 || keep === drop) return;
+  const keepName = kg.nodes[keep].name, dropName = kg.nodes[drop].name;
+  if (!confirm('确定把「' + dropName + '」合并进「' + keepName + '」？\n' + dropName + ' 的全部连线将指向 ' + keepName + '，节点 ' + dropName + ' 会被删除。')) return;
+  const edges = kg.edges;
+  // 1) 重定向 drop 上的边到 keep
+  for (const e of edges) {
+    if (e.source === drop) e.source = keep;
+    if (e.target === drop) e.target = keep;
+  }
+  // 2) 移除自环 + 去掉同两节点同关系重复边
+  const seen = new Set();
+  const kept = [];
+  for (const e of edges) {
+    if (e.source === e.target) continue;
+    const key = Math.min(e.source, e.target) + '|' + Math.max(e.source, e.target) + '|' + e.rel;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    kept.push(e);
+  }
+  // 3) 删除 drop 节点
+  kg.nodes.splice(drop, 1);
+  // 4) 索引重映射（大于 drop 的下标 -1）
+  for (const e of kept) {
+    if (e.source > drop) e.source--;
+    if (e.target > drop) e.target--;
+  }
+  kg.edges = kept;
+  kgGovDirty = true;
+  const newKeep = drop < keep ? keep - 1 : keep;
+  kgPick = newKeep;
+  kgGovMsg('已合并：「' + keepName + '」保留，删除了「' + dropName + '」');
+  const preferSub = kgMode === 'sub';
+  kgGovRebuild(false);
+  kgGovPick.keep = -1; kgGovPick.drop = -1;
+  $('#kgGovKeepIn').value = ''; $('#kgGovDropIn').value = '';
+  kgGovRefresh();
+  if (preferSub && kgPick >= 0) { kgMode = 'sub'; kgBuildSub(); kgSetSubBtns(); kbRedraw(); }
+  kbShowNodeInfo(newKeep);
+  kgGovRefreshBtnState();
+}
+function kgGovAddEdgeRun() {
+  const a = kgGovPick.ea, b = kgGovPick.eb;
+  if (!kg || a < 0 || b < 0 || a === b) return;
+  const rel = $('#kgGovERel').value || '相关';
+  const dup = kg.edges.some((e) => (e.source === a && e.target === b || e.source === b && e.target === a) && e.rel === rel);
+  if (dup) { kgGovMsg('该边已存在（' + rel + '）', true); return; }
+  kg.edges.push({ source: a, target: b, rel });
+  kgGovDirty = true;
+  kgGovMsg('已新增边：' + kg.nodes[a].name + ' ——' + rel + '→ ' + kg.nodes[b].name);
+  kgGovRebuild(false);
+  kgGovPick.ea = -1; kgGovPick.eb = -1;
+  $('#kgGovEAIn').value = ''; $('#kgGovEBIn').value = ''; $('#kgGovEAMatch').innerHTML = ''; $('#kgGovEBMatch').innerHTML = '';
+  kgGovRefresh();
+}
+function kgGovDelEdge(ei) {
+  if (!kg || ei < 0 || ei >= kg.edges.length) return;
+  const e = kg.edges[ei];
+  if (!kg.nodes[e.source] || !kg.nodes[e.target]) return;
+  const label = kg.nodes[e.source].name + ' —' + e.rel + '→ ' + kg.nodes[e.target].name;
+  if (!confirm('删除这条边？\n' + label)) return;
+  kg.edges.splice(ei, 1);
+  kgGovDirty = true;
+  kgGovMsg('已删除边：' + label);
+  kgGovRebuild(false);
+  kgGovRenderEdges();
+}
+async function kgGovSave() {
+  if (!window.kbAPI || !window.kbAPI.saveGraph) { kgGovMsg('仅桌面版支持保存图谱', true); return; }
+  if (!adminUnlocked) {
+    const w = $('#kgGovPwWrap');
+    if (w) w.classList.remove('hidden');
+    kgGovMsg('需要管理员权限才能保存', true);
+    const pw = $('#kgGovPw');
+    if (pw) pw.focus();
+    return;
+  }
+  const g = { nodes: kg.nodes, edges: kg.edges, stats: { nodes: kg.nodes.length, edges: kg.edges.length } };
+  let res;
+  try { res = await window.kbAPI.saveGraph(g); } catch (err) { res = null; }
+  if (res && res.ok) {
+    kgGovDirty = false;
+    kgGovMsg('已保存：' + res.nodes + ' 节点 / ' + res.edges + ' 边' + (res.filePath ? ' → ' + res.filePath : ''));
+    // 同步顶部知识库统计
+    try {
+      const st = await window.kbAPI.stats();
+      if (st && st.ok && st.graph) $('#kbStats').innerHTML = '<b>' + st.docs + '</b> 篇文档 · <b>' + st.chunks + '</b> 个片段 · 图谱 <b>' + st.graph.nodes + '</b> 节点 / <b>' + st.graph.edges + '</b> 边';
+    } catch (err) { /* 忽略 */ }
+  } else {
+    kgGovMsg('保存失败：' + ((res && res.error) || '未知错误'), true);
+  }
+}
+function kgGovUnlock() {
+  const pw = $('#kgGovPw');
+  if (!pw) return;
+  if (pw.value === ADMIN_PASSWORD) {
+    adminUnlocked = true;
+    sessionStorage.setItem('pokemon-admin', '1');
+    const w = $('#kgGovPwWrap');
+    if (w) w.classList.add('hidden');
+    kgGovMsg('已解锁，正在保存…');
+    kgGovSave();
+  } else {
+    kgGovMsg('密码错误', true);
+  }
 }
 
 // ---- 知识库事件绑定 ----
@@ -2418,6 +2839,40 @@ kbCanvas.addEventListener('mousemove', kbGraphMove);
 window.addEventListener('mouseup', kbGraphUp);
 kbCanvas.addEventListener('wheel', kbGraphWheel, { passive: false });
 kbCanvas.addEventListener('dblclick', kbGraphDbl);
+// ---- 文档视图（左侧「文档」菜单）绑定 ----
+document.querySelectorAll('#docsSubmenu .side-sub').forEach((b) => { b.onclick = () => switchDocTab(b.dataset.doctab); });
+document.querySelectorAll('#docsView .dex-tab[data-doctab]').forEach((b) => { b.onclick = () => switchDocTab(b.dataset.doctab); });
+// ---- 知识图谱治理面板绑定 ----
+const kgGovBtn = $('#kgGovBtn'); if (kgGovBtn) kgGovBtn.onclick = kgGovToggle;
+const kgGovCloseBtn = $('#kgGovClose'); if (kgGovCloseBtn) kgGovCloseBtn.onclick = kgGovClose;
+document.querySelectorAll('.kg-gov-tab').forEach((b) => { b.onclick = () => kgGovSwitchTab(b.dataset.gov); });
+// 孤立点 tab：列表点击选中 + 搜索过滤 + 目标选择 + 关联
+const kgGovIsoList = $('#kgGovIsoList');
+if (kgGovIsoList) kgGovIsoList.addEventListener('click', (e) => {
+  const el = e.target.closest('.kg-gov-iso');
+  if (!el || !kg) return;
+  kgGovPick.iso = +el.dataset.i;
+  kgGovRefreshBtnState();
+  kgGovRenderIsoList();
+});
+const kgGovIsoIn = $('#kgGovIsoIn');
+if (kgGovIsoIn) kgGovIsoIn.addEventListener('input', kgGovRenderIsoList);
+kgGovBindPick('#kgGovTgtIn', '#kgGovTgtMatch', 'tgt');
+const kgGovIsoLink = $('#kgGovIsoLink'); if (kgGovIsoLink) kgGovIsoLink.onclick = kgGovLinkIso;
+// 合并 tab：保留/移除 选择
+kgGovBindPick('#kgGovKeepIn', '#kgGovKeepMatch', 'keep');
+kgGovBindPick('#kgGovDropIn', '#kgGovDropMatch', 'drop');
+const kgGovMergeBtn = $('#kgGovMergeBtn'); if (kgGovMergeBtn) kgGovMergeBtn.onclick = kgGovMerge;
+// 边 tab：节点A/B 选择 + 新增 + 过滤
+kgGovBindPick('#kgGovEAIn', '#kgGovEAMatch', 'ea');
+kgGovBindPick('#kgGovEBIn', '#kgGovEBMatch', 'eb');
+const kgGovAddEdge = $('#kgGovAddEdge'); if (kgGovAddEdge) kgGovAddEdge.onclick = kgGovAddEdgeRun;
+const kgGovEdgeF = $('#kgGovEdgeF'); if (kgGovEdgeF) kgGovEdgeF.addEventListener('input', kgGovRenderEdges);
+// 保存区：保存/解锁/回车
+const kgGovSaveBtn = $('#kgGovSave'); if (kgGovSaveBtn) kgGovSaveBtn.onclick = kgGovSave;
+const kgGovPwBtn = $('#kgGovPwBtn'); if (kgGovPwBtn) kgGovPwBtn.onclick = kgGovUnlock;
+const kgGovPw = $('#kgGovPw');
+if (kgGovPw) kgGovPw.addEventListener('keydown', (e) => { if (e.key === 'Enter') kgGovUnlock(); });
 
 // 启动引导（置于文件末尾：确保所有顶层 let/const 已初始化，避免 TDZ）
 bootstrap();

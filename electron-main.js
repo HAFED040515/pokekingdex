@@ -35,6 +35,11 @@ if (app.isPackaged) {
 }
 app.setPath('userData', userCfg.dir);
 
+// 知识库图谱治理：开发模式直接写回项目 kb/graph.json；打包模式（asar 只读）写回用户数据目录
+// （便携 data 目录），kb.js 读取图谱时优先使用该覆盖文件，保证治理结果在重启后仍然生效。
+global.__KB_DATA_DIR__ = userCfg.dir;
+global.__IS_PACKAGED__ = app.isPackaged;
+
 // 可选 DeepSeek 密钥：环境变量优先；其次读取用户数据目录下 kb-config.json（该目录不入库，密钥不泄露）。
 // 文件格式: { "deepseek_api_key": "sk-xxxx" }，由用户自行放置/修改。
 if (!process.env.DEEPSEEK_API_KEY) {
@@ -551,11 +556,27 @@ ipcMain.handle('kb:search', (event, q, topK) => kb.search(String(q || '').trim()
 ipcMain.handle('kb:ext-search', (event, q, limit) => kb.extSearch(String(q || '').trim(), limit || 5));
 ipcMain.handle('kb:stats', () => kb.stats());
 ipcMain.handle('kb:graph', () => kb.loadGraphAsync());
+ipcMain.handle('kb:save-graph', (event, graph) => kb.saveGraph(graph));
 ipcMain.handle('kb:doc', (event, uid) => kb.docPage(String(uid || '')));
 ipcMain.handle('kb:typeview', (event, name) => kb.typeView(String(name || '')));
 ipcMain.handle('kb:open-external', (event, url) => {
   const u = String(url || '');
   if (/^https?:\/\//.test(u)) shell.openExternal(u);
+});
+
+// ---- 项目文档（README / 架构文档）：供左侧「文档」菜单读取渲染 ----
+ipcMain.handle('app:read-doc', (event, name) => {
+  const map = {
+    readme: { file: 'README.md', title: '项目说明（README）' },
+    arch: { file: 'docs/知识图谱引擎.md', title: '架构文档 · 知识图谱引擎' }
+  };
+  const m = map[String(name || '')] || map.readme;
+  try {
+    const md = fs.readFileSync(path.join(__dirname, m.file), 'utf8');
+    return { ok: true, title: m.title, md };
+  } catch (err) {
+    return { ok: false, title: m.title, error: String(err) };
+  }
 });
 
 // ---- 窗口 ----

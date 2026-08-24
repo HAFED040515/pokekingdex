@@ -51,7 +51,13 @@ contextBridge.exposeInMainWorld('kbAPI', {
   extSearch(q, limit) { return ipcRenderer.invoke('kb:ext-search', q, limit); },
   stats() { return ipcRenderer.invoke('kb:stats'); },
   graph() { return ipcRenderer.invoke('kb:graph'); },
+  saveGraph(graph) { return ipcRenderer.invoke('kb:save-graph', graph); },
   doc(uid) { return ipcRenderer.invoke('kb:doc', uid); },
   typeView(name) { return ipcRenderer.invoke('kb:typeview', name); },
   openExternal(url) { return ipcRenderer.invoke('kb:open-external', url); }
+});
+
+// 项目文档 API（左侧「文档」菜单：README / 架构文档）
+contextBridge.exposeInMainWorld('docAPI', {
+  readDoc(name) { return ipcRenderer.invoke('app:read-doc', name); }
 });

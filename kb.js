@@ -73,12 +73,43 @@ function getKb() {
 // loadGraphAsync() 首次调用后台加载并返回 Promise，重复调用直接返回缓存。
 let _graphLoading = null;
 function getGraph() { return _graph || null; }
+// 图谱文件路径：开发模式直接使用项目 kb/graph.json（治理可写回源码数据）；
+// 打包模式 asar 只读，若有用户数据目录覆盖文件（治理保存产物）则优先读取，保证重启后治理结果生效。
+function graphJsonPath() {
+  if (global.__IS_PACKAGED__ && global.__KB_DATA_DIR__) {
+    const ov = path.join(global.__KB_DATA_DIR__, 'kb-graph.json');
+    if (fs.existsSync(ov)) return ov;
+  }
+  return file('graph.json');
+}
+// 图谱治理保存：写回 graph.json（开发模式项目文件 / 打包模式用户数据目录），并更新内存缓存与统计。
+function saveGraph(graph) {
+  if (!graph || !Array.isArray(graph.nodes) || !Array.isArray(graph.edges)) return { ok: false, error: '图谱数据无效' };
+  graph.stats = { nodes: graph.nodes.length, edges: graph.edges.length };
+  const target = global.__IS_PACKAGED__ && global.__KB_DATA_DIR__
+    ? path.join(global.__KB_DATA_DIR__, 'kb-graph.json')
+    : file('graph.json');
+  try {
+    fs.mkdirSync(path.dirname(target), { recursive: true });
+    const tmp = target + '.tmp';
+    fs.writeFileSync(tmp, JSON.stringify(graph), 'utf8');
+    fs.renameSync(tmp, target); // 原子替换，避免写入中断损坏文件
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+  _graph = graph;
+  return { ok: true, filePath: target, nodes: graph.nodes.length, edges: graph.edges.length };
+}
 function loadGraphAsync() {
   if (_graph) return Promise.resolve(_graph);
   if (_graphLoading) return _graphLoading;
   _graphLoading = new Promise((resolve) => {
     setImmediate(() => {
-      try { _graph = loadJson('graph.json'); }
+      try {
+        _graph = JSON.parse(fs.readFileSync(graphJsonPath(), 'utf8'));
+      } catch (e) {
+        _graph = null;
+      }
       finally { _graphLoading = null; resolve(_graph || null); }
     });
   });
@@ -834,7 +865,7 @@ function suggest(q, kb) {
   return [...cands.keys()].sort((a, b) => b.length - a.length).slice(0, 4);
 }
 
-module.exports = { qa, search, extSearch, docPage, typeView, getGraph, loadGraphAsync, loadKbAsync, stats };
+module.exports = { qa, search, extSearch, docPage, typeView, getGraph, loadGraphAsync, loadKbAsync, stats, saveGraph };
 
 function stats() {
   const kb = getKb();
