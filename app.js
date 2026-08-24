@@ -1154,6 +1154,15 @@ let kgP3 = [], kgCam = { rx: -0.55, ry: 0.45, dist: 1150 };  // 3D 球面视图
 let kgD3Ord = null, kgD3OrdFp = '';                          // 3D 深度排序缓存(相机指纹失效)
 let kgImgCache = {};         // 宝可梦头像缓存
 let kgImgSpr = {};           // 圆形头像精灵缓存(裁剪一次, 之后纯 drawImage)
+// — 渲染优化 (v1.5.7): 布局代数 / 边世界网格 / 离屏静态层 —
+let kgLayoutGen = 0;         // 布局代数: 任何位置变更 +1, 网格与静态层据此失效
+let kgImgVer = 0;            // 头像加载版本(静态层缓存键: 新头像到齐后重建层)
+let kgEdgeGrid = null;       // 边世界坐标网格: {cells:Array<Map<rel,Path2D>>, cols,rows,cell,ox,oy}
+let kgEvoEdges = null;       // 进化边索引列表(447条, 渐变/虚线需单独绘制)
+let kgGridGen = -1, kgGridVer = -1;   // 网格构建时的布局代数 / 过滤版本
+let kgGridTick = null, kgGridPending = false;  // 网格异步预热: 预热期间回退全量批处理
+let kgLayerCv = null;        // 离屏静态层(边+节点基座, 视口无变化时直接 blit)
+let kgLayerKey = '';         // 静态层缓存键
 
 // markdown 轻渲染（先转义，杜绝注入）
 function kbMd(text) {
@@ -1789,7 +1798,7 @@ function kgLayout(iters) {
     for (let i = 0; i < N; i++) { pos[i][0] += (home[i][0] - pos[i][0]) * homeK; pos[i][1] += (home[i][1] - pos[i][1]) * homeK; }
   }
 }
-function kgInitLayout() { kgPos = kg.nodes.map(() => [0, 0]); kgAssignHome(); kgHome = kgPos.map(p => [p[0], p[1]]); kgLayout(80); kgOrder = null; kgClustCache = null; }
+function kgInitLayout() { kgPos = kg.nodes.map(() => [0, 0]); kgAssignHome(); kgHome = kgPos.map(p => [p[0], p[1]]); kgLayout(80); kgOrder = null; kgClustCache = null; kgLayoutGen++; kgWarmEdgeGrid(); }
 function kgSetup() {
   if (kg) return;
   const g = kbGraphData;
@@ -1843,6 +1852,8 @@ function kgBuildSub() {
   }
   kgHome = kgPos.map(p => [p[0], p[1]]);
   kgOrder = null; kgClustCache = null;
+  kgLayoutGen++;
+  kgWarmEdgeGrid();
   kgFitAll();
 }
 function kbFindCenter(name) {
@@ -2011,58 +2022,27 @@ function kbRedraw() {
   const px = new Float32Array(N), py = new Float32Array(N), pos = kgPos, vx = kgView.x, vy = kgView.y, vk = kgView.k;
   const cx0 = kgCW / 2, cy0 = kgCH / 2;
   for (let i = 0; i < N; i++) { px[i] = (pos[i][0] + vx) * vk + cx0; py[i] = (pos[i][1] + vy) * vk + cy0; }
-  // ---- 边 ----
-  ctx.lineCap = 'round';
+  // ---- 边 + 节点基座 → 渲染进离屏静态层; 视口/内容未变时下一帧直接 blit 复用 ----
+  const layerKey = [kgCW, kgCH, kgLayoutGen, kgFilterVer, vk.toFixed(4), vx.toFixed(2), vy.toFixed(2), focus ? 1 : 0, kgLofi ? 1 : 0, kgImgVer].join('|');
+  let layer = kgLayerCv;
+  if (layer && layer.width === cv.width && layer.height === cv.height && layerKey === kgLayerKey) {
+    ctx.drawImage(layer, 0, 0, layer.width, layer.height);   // 静态内容零重建 blit
+    kgDrawOverlay(ctx);
+    return;
+  }
+  if (!layer) { try { layer = document.createElement('canvas'); kgLayerCv = layer; } catch (e) { layer = null; } }
+  if (!layer) { ctx.drawImage(layer || cv, 0, 0); return; }
+  if (layer.width !== cv.width || layer.height !== cv.height) { layer.width = cv.width; layer.height = cv.height; }
+  const lctx = layer.getContext('2d');
+  lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  lctx.clearRect(0, 0, kgCW, kgCH);
+  lctx.lineCap = 'round';
+  // ---- 边: 放大后视野覆盖小 → 走世界坐标网格(缓存 Path2D, 免每帧重建路径); 否则全量遍历批处理 ----
   const edges = kg.edges, vis = kgVis, filtRel = kgFilterRel, col = kgCol;
   const x0m = -MARGIN, y0m = -MARGIN, x1m = kgCW + MARGIN, y1m = kgCH + MARGIN;
-  const fancy = kgView.k > 1.15;   // 放大到更高倍数才启用渐变/曲线(总览/常规放大省性能)
-  // 普通边按 rel 分组合并成 Path2D：每种样式只 stroke 一次（省去逐边 beginPath/stroke/样式切换，canvas 大量 stroke 是主要开销）
-  const batches = new Map();
-  for (let k = 0; k < edges.length; k++) {
-    const e = edges[k];
-    if (filtRel.has(e.rel)) continue;
-    const i0 = e.source, i1 = e.target;
-    if (!vis[i0] || !vis[i1]) continue;
-    let hi = false;
-    // 聚焦时只画聚焦边(选点及其邻居), 其余 dim 边原为 alpha 0.12 几乎不可见, 直接跳过可省 99% 工作量
-    if (focus) { if (!focus.has(i0) || !focus.has(i1)) continue; hi = true; }
-    const ax = px[i0], ay = py[i0], bx = px[i1], by = py[i1];
-    // 视口剔除: 仅当两端全在同一侧出界才跳过（跨视口边保留，不误删）
-    if ((ax < x0m && bx < x0m) || (ax > x1m && bx > x1m) || (ay < y0m && by < y0m) || (ay > y1m && by > y1m)) continue;
-    const c0 = col[i0], c1 = col[i1];
-    if (!kgLofi && (hi || (e.rel === '进化' && fancy))) {
-      // 高亮/渐变边单独绘制（数量少，保持渐变方向与虚线正确）
-      ctx.lineWidth = (e.rel === '进化') ? (hi ? 2.2 : 1.4) : (hi ? 1.6 : 0.9);
-      ctx.globalAlpha = hi ? 0.95 : 0.5;
-      const g = ctx.createLinearGradient(ax, ay, bx, by);
-      g.addColorStop(0, c0); g.addColorStop(1, c1);
-      ctx.strokeStyle = g;
-      ctx.setLineDash((!kgLofi && e.rel === '进化' && fancy) ? [5, 4] : []);
-      ctx.beginPath(); ctx.moveTo(ax, ay);
-      if (!kgLofi && e.rel === '进化' && fancy) {
-        const mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay;
-        const d = Math.sqrt(dx * dx + dy * dy) || 1, off = Math.min(30, d * 0.16);
-        ctx.quadraticCurveTo(mx - dy / d * off, my + dx / d * off, bx, by);
-      } else { ctx.lineTo(bx, by); }
-      ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
-    } else {
-      // 普通直线边并入样式批次
-      const rel = e.rel;
-      let p = batches.get(rel);
-      if (!p) { p = new Path2D(); batches.set(rel, p); }
-      p.moveTo(ax, ay); p.lineTo(bx, by);
-    }
-  }
-  // 批量绘制普通边（样式按 rel 映射，与单独绘制一致）
-  for (const [rel, p] of batches) {
-    if (!p) continue;
-    ctx.strokeStyle = KG_REL_COLOR[rel] || 'rgba(150,170,210,.4)';
-    ctx.lineWidth = rel === '进化' ? 1.4 : 0.9;
-    ctx.globalAlpha = 0.5;
-    ctx.stroke(p);
-  }
-  ctx.globalAlpha = 1;
-  // ---- 节点(按 y 顺序绘制; 平移缩放不改世界坐标 -> 顺序稳定, 布局重建后重排) ----
+  const fancy = vk > 1.15;
+  kgDrawEdgesLayer(lctx, edges, vis, col, px, py, focus, fancy, x0m, y0m, x1m, y1m);
+  // ---- 节点基座(按 y 序; 选中环/标签/锚定等动态元素由 kgDrawOverlay 绘制) ----
   if (!kgOrder) kgOrder = kg.nodes.map((_, i) => i).sort((a, b) => kgPos[a][1] - kgPos[b][1]);
   const order = kgOrder;
   for (let oi = 0; oi < order.length; oi++) {
@@ -2074,7 +2054,239 @@ function kbRedraw() {
     let dim = false;
     if (focus && !sel && !focus.has(i)) dim = true;
     if (dim && kgLofi) continue;
-    kgDrawNode(ctx, i, x, y, sel, dim);
+    kgDrawNode(lctx, i, x, y, false, dim);
+  }
+  kgLayerKey = layerKey;
+  ctx.drawImage(layer, 0, 0, layer.width, layer.height);
+  kgDrawOverlay(ctx);
+}
+// ---- 边世界坐标网格(v1.5.7): 布局后边位置固定, 按格子 x 关系缓存世界坐标 Path2D ----
+// 视口放大时只 stroke 落在视口内的格子, 免去每帧全量遍历 88292 边与重建成万段路径。
+// 布局/过滤变化后异步预热(kgWarmEdgeGrid), 预热未完成前 kgEnsureEdgeGrid 返回 false → 本帧回退全量批处理。
+function kgEnsureEdgeGrid() {
+  if (kgEdgeGrid && kgGridGen === kgLayoutGen && kgGridVer === kgFilterVer) return true;
+  if (kgGridPending) return false;      // 预热中: 走全量批处理, 避免同步重建卡帧
+  kgBuildEdgeGrid();
+  return true;
+}
+function kgWarmEdgeGrid() {
+  kgGridPending = true;                 // 置位后 ensure 不再同步重建(批处理兜底)
+  if (kgGridTick) return;
+  kgGridTick = setTimeout(() => {
+    kgGridTick = null; kgGridPending = false;
+    try {
+      if (kgEdgeGrid && kgGridGen === kgLayoutGen && kgGridVer === kgFilterVer) return;  // 已被其他路径建好
+      kgBuildEdgeGrid();
+    } catch (e) { kgEdgeGrid = null; }
+  }, 150);
+}
+function kgBuildEdgeGrid() {
+  const N = kg.nodes.length, E = kg.edges.length, pos = kgPos, edges = kg.edges;
+  let minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  for (let i = 0; i < N; i++) { const p = pos[i]; if (p[0] < minX) minX = p[0]; if (p[0] > maxX) maxX = p[0]; if (p[1] < minY) minY = p[1]; if (p[1] > maxY) maxY = p[1]; }
+  const spanX = Math.max(1, maxX - minX), spanY = Math.max(1, maxY - minY);
+  const cell = Math.max(70, Math.round(spanX / 40), Math.round(spanY / 30));   // ≈40x30 网格
+  const cols = Math.max(4, Math.ceil(spanX / cell) + 2), rows = Math.max(4, Math.ceil(spanY / cell) + 2);
+  const ox = minX - cell * 0.5, oy = minY - cell * 0.5;
+  const cells = new Array(cols * rows).fill(null), evo = [], out = new Float32Array(4);
+  const visB = new Int8Array(N);
+  for (let i = 0; i < N; i++) visB[i] = kgNodeVisible(i) ? 1 : 0;
+  for (let k = 0; k < E; k++) {
+    const e = edges[k];
+    if (kgFilterRel.has(e.rel)) continue;            // 过滤变化会触发重建
+    const i0 = e.source, i1 = e.target;
+    if (!visB[i0] || !visB[i1]) continue;
+    const ax = pos[i0][0], ay = pos[i0][1], bx = pos[i1][0], by = pos[i1][1];
+    if (e.rel === '进化') { evo.push(k); continue; }  // 进化边数量少, 渐变/虚线单独按帧绘制
+    let gx0 = Math.floor((Math.min(ax, bx) - ox) / cell), gx1 = Math.floor((Math.max(ax, bx) - ox) / cell);
+    let gy0 = Math.floor((Math.min(ay, by) - oy) / cell), gy1 = Math.floor((Math.max(ay, by) - oy) / cell);
+    if (gx0 < 0) gx0 = 0; if (gx1 >= cols) gx1 = cols - 1;
+    if (gy0 < 0) gy0 = 0; if (gy1 >= rows) gy1 = rows - 1;
+    if (gx0 === gx1 && gy0 === gy1) {                 // 短线单格内: 免裁剪直接入格(占多数, 省 Liang-Barsky)
+      let m = cells[gy0 * cols + gx0]; if (!m) { m = new Map(); cells[gy0 * cols + gx0] = m; }
+      let p = m.get(e.rel); if (!p) { p = new Path2D(); m.set(e.rel, p); }
+      p.moveTo(ax, ay); p.lineTo(bx, by);
+      continue;
+    }
+    for (let gy = gy0; gy <= gy1; gy++) {
+      const cy0v = oy + gy * cell, cy1v = cy0v + cell;
+      for (let gx = gx0; gx <= gx1; gx++) {
+        // 线段裁剪到格子内: 每个格子只记录自己那一段, 跨格长边不会重复描边
+        if (!kgClipSeg(ax, ay, bx, by, ox + gx * cell, cy0v, ox + (gx + 1) * cell, cy1v, out) || out[0] === out[2]) continue;
+        let m = cells[gy * cols + gx]; if (!m) { m = new Map(); cells[gy * cols + gx] = m; }
+        let p = m.get(e.rel); if (!p) { p = new Path2D(); m.set(e.rel, p); }
+        p.moveTo(out[0], out[1]); p.lineTo(out[2], out[3]);
+      }
+    }
+  }
+  kgEdgeGrid = { cells, cols, rows, cell, ox, oy, total: cols * rows };
+  kgEvoEdges = evo.length ? new Int32Array(evo) : null;
+  kgGridGen = kgLayoutGen; kgGridVer = kgFilterVer;
+  return true;
+}
+// Liang-Barsky 线段裁剪(循环内复用 out 缓冲区, 不产生临时数组)
+function kgClipSeg(ax, ay, bx, by, x0, y0, x1, y1, out) {
+  let t0 = 0, t1 = 1;
+  const dx = bx - ax, dy = by - ay, px0 = -dx, q0 = ax - x0, q1 = x1 - ax, py0 = -dy, q2 = ay - y0, q3 = y1 - ay;
+  for (let i = 0; i < 4; i++) {
+    const p = i === 0 ? px0 : i === 1 ? dx : i === 2 ? py0 : dy;
+    const q = i === 0 ? q0 : i === 1 ? q1 : i === 2 ? q2 : q3;
+    if (p === 0) { if (q < 0) return false; }
+    else {
+      const r = q / p;
+      if (p < 0) { if (r > t1) return false; if (r > t0) t0 = r; }
+      else { if (r < t0) return false; if (r < t1) t1 = r; }
+    }
+  }
+  out[0] = ax + t0 * dx; out[1] = ay + t0 * dy; out[2] = ax + t1 * dx; out[3] = ay + t1 * dy;
+  return true;
+}
+// 边绘制: 网格路径优先(视野占比 <45%), 否则回退全量遍历批处理
+function kgDrawEdgesLayer(lctx, edges, vis, col, px, py, focus, fancy, x0m, y0m, x1m, y1m) {
+  if (!focus && !kgLofi && kgTryDrawGridEdges(lctx)) {
+    kgDrawEvoEdges(lctx, edges, vis, col, px, py, fancy, x0m, y0m, x1m, y1m);
+    return;
+  }
+  // 全量遍历: 普通边按 rel 合并 Path2D 批 stroke; 聚焦/进化渐变边单独绘制
+  const batches = new Map();
+  for (let k = 0; k < edges.length; k++) {
+    const e = edges[k];
+    if (kgFilterRel.has(e.rel)) continue;
+    const i0 = e.source, i1 = e.target;
+    if (!vis[i0] || !vis[i1]) continue;
+    let hi = false;
+    if (focus) { if (!focus.has(i0) || !focus.has(i1)) continue; hi = true; }
+    const ax = px[i0], ay = py[i0], bx = px[i1], by = py[i1];
+    if ((ax < x0m && bx < x0m) || (ax > x1m && bx > x1m) || (ay < y0m && by < y0m) || (ay > y1m && by > y1m)) continue;
+    const c0 = col[i0], c1 = col[i1];
+    if (!kgLofi && (hi || (e.rel === '进化' && fancy))) {
+      lctx.lineWidth = (e.rel === '进化') ? (hi ? 2.2 : 1.4) : (hi ? 1.6 : 0.9);
+      lctx.globalAlpha = hi ? 0.95 : 0.5;
+      const g = lctx.createLinearGradient(ax, ay, bx, by);
+      g.addColorStop(0, c0); g.addColorStop(1, c1);
+      lctx.strokeStyle = g;
+      lctx.setLineDash((!kgLofi && e.rel === '进化' && fancy) ? [5, 4] : []);
+      lctx.beginPath(); lctx.moveTo(ax, ay);
+      if (!kgLofi && e.rel === '进化' && fancy) {
+        const mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay;
+        const d = Math.sqrt(dx * dx + dy * dy) || 1, off = Math.min(30, d * 0.16);
+        lctx.quadraticCurveTo(mx - dy / d * off, my + dx / d * off, bx, by);
+      } else { lctx.lineTo(bx, by); }
+      lctx.stroke(); lctx.setLineDash([]); lctx.globalAlpha = 1;
+    } else {
+      const rel = e.rel;
+      let p = batches.get(rel);
+      if (!p) { p = new Path2D(); batches.set(rel, p); }
+      p.moveTo(ax, ay); p.lineTo(bx, by);
+    }
+  }
+  for (const [rel, p] of batches) {
+    if (!p) continue;
+    lctx.strokeStyle = KG_REL_COLOR[rel] || 'rgba(150,170,210,.4)';
+    lctx.lineWidth = rel === '进化' ? 1.4 : 0.9;
+    lctx.globalAlpha = 0.5;
+    lctx.stroke(p);
+  }
+  lctx.globalAlpha = 1;
+}
+// 网格边: 视口世界矩形 → 可视格子 → 逐 rel stroke 缓存 Path2D(世界坐标, 用 canvas transform 定位)
+function kgTryDrawGridEdges(lctx) {
+  if (!kgEnsureEdgeGrid()) return false;
+  const g = kgEdgeGrid;
+  const vx = kgView.x, vy = kgView.y, vk = kgView.k, cx0 = kgCW / 2, cy0 = kgCH / 2, m = 60;
+  const wl = (-m - cx0) / vk - vx, wr = (kgCW + m - cx0) / vk - vx;
+  const wt = (-m - cy0) / vk - vy, wb = (kgCH + m - cy0) / vk - vy;
+  const gx0 = Math.max(0, Math.floor((wl - g.ox) / g.cell)), gx1 = Math.min(g.cols - 1, Math.floor((wr - g.ox) / g.cell));
+  const gy0 = Math.max(0, Math.floor((wt - g.oy) / g.cell)), gy1 = Math.min(g.rows - 1, Math.floor((wb - g.oy) / g.cell));
+  if (gx1 < gx0 || gy1 < gy0) return true;               // 视口全在图谱外: 无网格边可画
+  const cover = (gx1 - gx0 + 1) * (gy1 - gy0 + 1) / g.total;
+  if (cover >= 0.45) return false;                       // 视野接近全图: 回退全量(6 次批 stroke 更优)
+  const dpr = window.devicePixelRatio || 1;
+  lctx.setTransform(vk * dpr, 0, 0, vk * dpr, (vx * vk + cx0) * dpr, (vy * vk + cy0) * dpr);   // 世界→屏幕
+  for (let gy = gy0; gy <= gy1; gy++) {
+    for (let gx = gx0; gx <= gx1; gx++) {
+      const m2 = g.cells[gy * g.cols + gx];
+      if (!m2) continue;
+      for (const [rel, p] of m2) {
+        if (kgFilterRel.has(rel)) continue;
+        lctx.strokeStyle = KG_REL_COLOR[rel] || 'rgba(150,170,210,.4)';
+        lctx.lineWidth = 0.9 / vk; lctx.globalAlpha = 0.5;   // 世界坐标缩放: 线宽除以 vk 保持屏幕恒定
+        lctx.setLineDash([]);
+        lctx.stroke(p);
+      }
+    }
+  }
+  lctx.setLineDash([]); lctx.globalAlpha = 1;
+  lctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return true;
+}
+// 进化边(447条): 逐条绘制, 放大(fancy)时渐变虚线+贝塞尔
+function kgDrawEvoEdges(lctx, edges, vis, col, px, py, fancy, x0m, y0m, x1m, y1m) {
+  const evo = kgEvoEdges; if (!evo) return;
+  if (fancy) {
+    for (let e = 0; e < evo.length; e++) {
+      const ed = edges[evo[e]];
+      const i0 = ed.source, i1 = ed.target;
+      if (!vis[i0] || !vis[i1]) continue;
+      const ax = px[i0], ay = py[i0], bx = px[i1], by = py[i1];
+      if ((ax < x0m && bx < x0m) || (ax > x1m && bx > x1m) || (ay < y0m && by < y0m) || (ay > y1m && by > y1m)) continue;
+      const g = lctx.createLinearGradient(ax, ay, bx, by);
+      g.addColorStop(0, col[i0]); g.addColorStop(1, col[i1]);
+      lctx.strokeStyle = g; lctx.lineWidth = 1.4; lctx.globalAlpha = 0.5;
+      lctx.setLineDash([5, 4]); lctx.beginPath(); lctx.moveTo(ax, ay);
+      const mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay;
+      const d = Math.sqrt(dx * dx + dy * dy) || 1, off = Math.min(30, d * 0.16);
+      lctx.quadraticCurveTo(mx - dy / d * off, my + dx / d * off, bx, by);
+      lctx.stroke(); lctx.setLineDash([]); lctx.globalAlpha = 1;
+    }
+  } else {
+    let p = null;
+    for (let e = 0; e < evo.length; e++) {
+      const ed = edges[evo[e]];
+      const i0 = ed.source, i1 = ed.target;
+      if (!vis[i0] || !vis[i1]) continue;
+      const ax = px[i0], ay = py[i0], bx = px[i1], by = py[i1];
+      if ((ax < x0m && bx < x0m) || (ax > x1m && bx > x1m) || (ay < y0m && by < y0m) || (ay > y1m && by > y1m)) continue;
+      if (!p) p = new Path2D();
+      p.moveTo(ax, ay); p.lineTo(bx, by);
+    }
+    if (p) { lctx.strokeStyle = KG_REL_COLOR['进化']; lctx.lineWidth = 1.4; lctx.globalAlpha = 0.5; lctx.stroke(p); lctx.globalAlpha = 1; }
+  }
+}
+// 动态覆盖层: 选中/悬停环 + 标签 + 力导锚定/拖拽标记(只画少量节点, 挂在静态层之上)
+function kgDrawOverlay(ctx) {
+  if (!kg || !kgPos.length || kgLofi) return;
+  const vx = kgView.x, vy = kgView.y, vk = kgView.k, cx0 = kgCW / 2, cy0 = kgCH / 2;
+  const sx = (i) => (kgPos[i][0] + vx) * vk + cx0, sy = (i) => (kgPos[i][1] + vy) * vk + cy0;
+  const mark = (i, ringCol) => {
+    const x = sx(i), y = sy(i);
+    if (x < -40 || x > kgCW + 40 || y < -40 || y > kgCH + 40) return;
+    if (!kgNodeVisible(i)) return;
+    const n = kg.nodes[i], r = kgNodeR(i);
+    ctx.strokeStyle = ringCol; ctx.lineWidth = 1.8;
+    ctx.beginPath(); ctx.arc(x, y, r + 2.4, 0, 6.29); ctx.stroke();
+    const isT = kgIsType(n), fs = isT ? 12 : 11;
+    ctx.font = (isT ? 'bold ' : '') + fs + 'px "PingFang SC","Microsoft YaHei",sans-serif';
+    const w = ctx.measureText(n.name).width;
+    ctx.fillStyle = 'rgba(8,12,26,.72)';
+    ctx.beginPath(); ctx.roundRect(x - w / 2 - 5, y - r - 22, w + 10, fs + 7, 5); ctx.fill();
+    ctx.fillStyle = ringCol === '#fff' ? '#fff' : 'rgba(230,240,252,.92)';
+    ctx.textAlign = 'center'; ctx.fillText(n.name, x, y - r - 10 + fs * 0.36); ctx.textAlign = 'left';
+  };
+  if (kgPick >= 0) mark(kgPick, '#fff');
+  if (kgHover >= 0 && kgHover !== kgPick) mark(kgHover, 'rgba(255,255,255,.75)');
+  if (kgMode === 'force') {
+    for (const i of kgAnchored) {
+      if (!kgNodeVisible(i)) continue;
+      const x = sx(i), y = sy(i);
+      if (x < -40 || x > kgCW + 40 || y < -40 || y > kgCH + 40) continue;
+      const r = kgNodeR(i);
+      ctx.strokeStyle = 'rgba(251,191,36,.95)'; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(x, y, r + 5.2, 0, 6.29); ctx.stroke();
+      ctx.fillStyle = '#fbbf24';
+      ctx.beginPath(); ctx.arc(x, y - r - 4, 3.6, 0, 6.29); ctx.fill();
+      ctx.strokeStyle = '#0b1020'; ctx.lineWidth = 1; ctx.beginPath(); ctx.arc(x, y - r - 4, 3.6, 0, 6.29); ctx.stroke();
+    }
   }
 }
 function kgImg(i) {
@@ -2082,7 +2294,7 @@ function kgImg(i) {
   if (!p) return null;
   const src = 'kb/' + String(p).replace(/^kb\//, '');
   let im = kgImgCache[src];
-  if (im === undefined) { kgImgCache[src] = null; im = new Image(); im.onload = () => kgReqDraw(); im.src = src; kgImgCache[src] = im; }
+  if (im === undefined) { kgImgCache[src] = null; im = new Image(); im.onload = () => { kgImgVer++; kgReqDraw(); }; im.src = src; kgImgCache[src] = im; }
   return im;
 }
 // 圆形头像精灵: 裁剪/描边一次, 各缩放级别直接 drawImage(省去每帧 clip)
@@ -2172,6 +2384,8 @@ function kgBuildForce() {
   const anchPos = new Map();
   kgAnchored.forEach(i => { if (i < N) anchPos.set(i, kgPos[i].slice()); });
   kgPos = kg.nodes.map(() => [0, 0]); kgAssignHome(); kgOrder = null; kgClustCache = null;
+  kgLayoutGen++;
+  kgWarmEdgeGrid();
   anchPos.forEach((v, i) => { kgPos[i] = [v[0], v[1]]; });
   const init = new Float32Array(N * 2);
   for (let i = 0; i < N; i++) { init[i * 2] = kgPos[i][0]; init[i * 2 + 1] = kgPos[i][1]; }
@@ -2183,6 +2397,8 @@ function kgBuildForce() {
     const arr = new Float32Array(ev.data);
     for (let i = 0; i < N; i++) kgPos[i] = [arr[i * 2], arr[i * 2 + 1]];
     anchPos.forEach((v, i) => { kgPos[i] = [v[0], v[1]]; });
+    kgLayoutGen++;
+    kgWarmEdgeGrid();
     kgHome = kgPos.map(p => [p[0], p[1]]);
     kgView = { x: 0, y: 0, k: 1 }; kgOrder = null; kgClustCache = null;
     if (stat) stat.textContent = oldTxt;
@@ -2304,7 +2520,7 @@ function kgDegInput() {
   if (!el) return;
   kgDegCut = +el.value;
   if (val) val.textContent = kgDegCut;
-  kgFilterVer++; kgClustCache = null;   // 可见集变化 -> 聚合簇失效
+  kgFilterVer++; kgClustCache = null; kgWarmEdgeGrid();   // 可见集变化 -> 聚合簇/边网格失效
   kbRedraw();
 }
 // ---- 分类筛选 + 连线关系筛选(图例同步) ----
@@ -2333,7 +2549,7 @@ function kgBuildFilters() {
     b.onclick = () => {
       kgFilterRel.has(r) ? kgFilterRel.delete(r) : kgFilterRel.add(r);
       b.classList.toggle('off', kgFilterRel.has(r));
-      kgFilterVer++; kgClustCache = null;
+      kgFilterVer++; kgClustCache = null; kgWarmEdgeGrid();
       kgLegendSync(); kbRedraw();
     };
     relBox.appendChild(b);
@@ -2389,6 +2605,7 @@ function kbGraphMove(ev) {
     kgMoved = 1; kgTouched = true;
     const cv = $('#kbGraphCanvas'); const rect = cv.getBoundingClientRect();
     kgPos[kgDragNode] = [(ev.clientX - rect.left - kgCW / 2) / kgView.k - kgView.x, (ev.clientY - rect.top - kgCH / 2) / kgView.k - kgView.y];
+    kgLayoutGen++;   // 拖动改变位置 → 静态层/网格失效
     kgLofiOn(); kgReqDraw();
     return;
   }
@@ -2836,7 +3053,7 @@ const kgLayoutBtn = $('#kgLayoutBtn'); if (kgLayoutBtn) kgLayoutBtn.onclick = ()
 };
 const kgResetBtn = $('#kgResetBtn'); if (kgResetBtn) kgResetBtn.onclick = () => {
   if (!kg) return;
-  kgFilterNode.clear(); kgFilterRel.clear(); kgDegCut = 1; kgFilterVer++; kgClustCache = null;
+  kgFilterNode.clear(); kgFilterRel.clear(); kgDegCut = 1; kgFilterVer++; kgClustCache = null; kgWarmEdgeGrid();
   const dc = $('#kgDegCut'); if (dc) dc.value = 1;
   const dv = $('#kgDegVal'); if (dv) dv.textContent = 1;
   kgBuildFilters();
