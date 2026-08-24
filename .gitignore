@@ -12,6 +12,10 @@ release/
 .cache/
 .userdata/**
 
+# 图谱治理/合并的临时备份（不入库）
+kb/graph.json.bak-*
+kb/graph.json.gz.bak-*
+
 # 调试/抓取探针脚本（不入库）
 .av*.py
 .bulba*.py

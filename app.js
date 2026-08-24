@@ -2013,8 +2013,11 @@ function kbRedraw() {
   for (let i = 0; i < N; i++) { px[i] = (pos[i][0] + vx) * vk + cx0; py[i] = (pos[i][1] + vy) * vk + cy0; }
   // ---- 边 ----
   ctx.lineCap = 'round';
-  const edges = kg.edges, vis = kgVis, col = kgCol, filtRel = kgFilterRel;
+  const edges = kg.edges, vis = kgVis, filtRel = kgFilterRel, col = kgCol;
   const x0m = -MARGIN, y0m = -MARGIN, x1m = kgCW + MARGIN, y1m = kgCH + MARGIN;
+  const fancy = kgView.k > 1.15;   // 放大到更高倍数才启用渐变/曲线(总览/常规放大省性能)
+  // 普通边按 rel 分组合并成 Path2D：每种样式只 stroke 一次（省去逐边 beginPath/stroke/样式切换，canvas 大量 stroke 是主要开销）
+  const batches = new Map();
   for (let k = 0; k < edges.length; k++) {
     const e = edges[k];
     if (filtRel.has(e.rel)) continue;
@@ -2024,26 +2027,41 @@ function kbRedraw() {
     // 聚焦时只画聚焦边(选点及其邻居), 其余 dim 边原为 alpha 0.12 几乎不可见, 直接跳过可省 99% 工作量
     if (focus) { if (!focus.has(i0) || !focus.has(i1)) continue; hi = true; }
     const ax = px[i0], ay = py[i0], bx = px[i1], by = py[i1];
-    if (ax < x0m || ay < y0m || bx < x0m || by < y0m || ax > x1m || ay > y1m || bx > x1m || by > y1m) continue;
+    // 视口剔除: 仅当两端全在同一侧出界才跳过（跨视口边保留，不误删）
+    if ((ax < x0m && bx < x0m) || (ax > x1m && bx > x1m) || (ay < y0m && by < y0m) || (ay > y1m && by > y1m)) continue;
     const c0 = col[i0], c1 = col[i1];
-    ctx.lineWidth = (e.rel === '进化') ? (hi ? 2.2 : 1.4) : (hi ? 1.6 : 0.9);
-    ctx.globalAlpha = hi ? 0.95 : 0.5;
-    const fancy = kgView.k > 1.15;   // 放大到更高倍数才启用渐变/曲线(总览/常规放大省性能)
     if (!kgLofi && (hi || (e.rel === '进化' && fancy))) {
+      // 高亮/渐变边单独绘制（数量少，保持渐变方向与虚线正确）
+      ctx.lineWidth = (e.rel === '进化') ? (hi ? 2.2 : 1.4) : (hi ? 1.6 : 0.9);
+      ctx.globalAlpha = hi ? 0.95 : 0.5;
       const g = ctx.createLinearGradient(ax, ay, bx, by);
       g.addColorStop(0, c0); g.addColorStop(1, c1);
       ctx.strokeStyle = g;
-    } else { ctx.strokeStyle = KG_REL_COLOR[e.rel] || 'rgba(150,170,210,.4)'; }
-    ctx.setLineDash((!kgLofi && e.rel === '进化' && fancy) ? [5, 4] : []);
-    ctx.beginPath(); ctx.moveTo(ax, ay);
-    if (!kgLofi && e.rel === '进化' && fancy) {
-      const mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay;
-      const d = Math.sqrt(dx * dx + dy * dy) || 1, off = Math.min(30, d * 0.16);
-      ctx.quadraticCurveTo(mx - dy / d * off, my + dx / d * off, bx, by);
-    } else { ctx.lineTo(bx, by); }
-    ctx.stroke(); ctx.setLineDash([]);
-    ctx.globalAlpha = 1;
+      ctx.setLineDash((!kgLofi && e.rel === '进化' && fancy) ? [5, 4] : []);
+      ctx.beginPath(); ctx.moveTo(ax, ay);
+      if (!kgLofi && e.rel === '进化' && fancy) {
+        const mx = (ax + bx) / 2, my = (ay + by) / 2, dx = bx - ax, dy = by - ay;
+        const d = Math.sqrt(dx * dx + dy * dy) || 1, off = Math.min(30, d * 0.16);
+        ctx.quadraticCurveTo(mx - dy / d * off, my + dx / d * off, bx, by);
+      } else { ctx.lineTo(bx, by); }
+      ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1;
+    } else {
+      // 普通直线边并入样式批次
+      const rel = e.rel;
+      let p = batches.get(rel);
+      if (!p) { p = new Path2D(); batches.set(rel, p); }
+      p.moveTo(ax, ay); p.lineTo(bx, by);
+    }
   }
+  // 批量绘制普通边（样式按 rel 映射，与单独绘制一致）
+  for (const [rel, p] of batches) {
+    if (!p) continue;
+    ctx.strokeStyle = KG_REL_COLOR[rel] || 'rgba(150,170,210,.4)';
+    ctx.lineWidth = rel === '进化' ? 1.4 : 0.9;
+    ctx.globalAlpha = 0.5;
+    ctx.stroke(p);
+  }
+  ctx.globalAlpha = 1;
   // ---- 节点(按 y 顺序绘制; 平移缩放不改世界坐标 -> 顺序稳定, 布局重建后重排) ----
   if (!kgOrder) kgOrder = kg.nodes.map((_, i) => i).sort((a, b) => kgPos[a][1] - kgPos[b][1]);
   const order = kgOrder;

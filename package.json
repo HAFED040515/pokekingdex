@@ -13,6 +13,7 @@
     "build:king": "node tools/build-king-data.js",
     "sync:kb": "node scripts/sync-kb.js",
     "sync:kb:fast": "node scripts/sync-kb.js --skip-rebuild",
+    "merge:graph": "node scripts/merge-dup-nodes.js",
     "test:qa": "node scripts/qa-batch.js"
   },
   "devDependencies": {

@@ -7,6 +7,7 @@ const path = require('path');
 const http = require('http');
 const https = require('https');
 const crypto = require('crypto');
+const zlib = require('zlib');
 
 // ---------- 配置 ----------
 // 注意：DeepSeek 密钥只从环境变量(或主进程注入的用户配置)读取，绝不硬编码/入库。
@@ -94,11 +95,21 @@ function saveGraph(graph) {
     const tmp = target + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(graph), 'utf8');
     fs.renameSync(tmp, target); // 原子替换，避免写入中断损坏文件
+    // 同步维护 gzip 副本（读盘优先用 .gz，体积省 92%，加速首启加载）
+    const tmpGz = target + '.gz.tmp';
+    fs.writeFileSync(tmpGz, zlib.gzipSync(JSON.stringify(graph), { level: 9 }));
+    fs.renameSync(tmpGz, target + '.gz');
   } catch (err) {
     return { ok: false, error: String(err) };
   }
   _graph = graph;
   return { ok: true, filePath: target, nodes: graph.nodes.length, edges: graph.edges.length };
+}
+// 图谱文件读取：优先 .gz（体积约为原文件 8%，IO 更少）；无 gz 时退回明文。
+function readGraphFile(p) {
+  const gz = p + '.gz';
+  if (fs.existsSync(gz)) return zlib.gunzipSync(fs.readFileSync(gz));
+  return fs.readFileSync(p, 'utf8');
 }
 function loadGraphAsync() {
   if (_graph) return Promise.resolve(_graph);
@@ -106,7 +117,7 @@ function loadGraphAsync() {
   _graphLoading = new Promise((resolve) => {
     setImmediate(() => {
       try {
-        _graph = JSON.parse(fs.readFileSync(graphJsonPath(), 'utf8'));
+        _graph = JSON.parse(readGraphFile(graphJsonPath()));
       } catch (e) {
         _graph = null;
       }
