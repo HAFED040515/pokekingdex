@@ -1,0 +1,14 @@
+# Netlify 部署配置 —— 把 PokeKingDex 当静态站点发布（项目已是 PWA，可直接装到手机）
+#
+# 用法 A（最省事）：把整个 PokeKingDex 文件夹直接拖到 https://app.netlify.com/drop
+# 用法 B（连 GitHub 仓库）：Netlify 里选仓库，Build command 留空，Publish directory 填 .
+#
+# 部署前请先在本地准备好数据（生成 king-data.js 与 kb 缓存）：
+#   npm run build:king
+#   npm run sync:kb
+
+[build]
+  publish = "."            # 若你的 git 仓库根目录是上层（HAFED），把这里改成 "PokeKingDex"
+
+[build.environment]
+  NODE_VERSION = "22"

@@ -568,7 +568,10 @@ ipcMain.handle('kb:open-external', (event, url) => {
 ipcMain.handle('app:read-doc', (event, name) => {
   const map = {
     readme: { file: 'README.md', title: '项目说明（README）' },
-    arch: { file: 'docs/知识图谱引擎.md', title: '架构文档 · 知识图谱引擎' }
+    arch: { file: 'docs/知识图谱引擎.md', title: '知识图谱引擎' },
+    arch2: { file: 'docs/ARCHITECTURE.md', title: '系统架构' },
+    dev: { file: 'docs/DEVELOPMENT.md', title: '开发指南' },
+    data: { file: 'docs/DATA-MODEL.md', title: '数据模型' }
   };
   const m = map[String(name || '')] || map.readme;
   try {
@@ -578,6 +581,13 @@ ipcMain.handle('app:read-doc', (event, name) => {
     return { ok: false, title: m.title, error: String(err) };
   }
 });
+
+// ================= 五地区攻略：应用内爬取展示 =================
+// 抓取逻辑独立在 guide-fetch.js：全楼层（含评论）+ 分页 + 图片本地缓存，
+// 见该文件顶部注释。下面仅保留 IPC 入口。
+const { fetchGuidePayload } = require('./guide-fetch');
+
+ipcMain.handle('kb:fetch-guide', (event, url, force) => fetchGuidePayload(url, force));
 
 // ---- 窗口 ----
 function createWindow() {

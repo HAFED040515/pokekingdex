@@ -54,6 +54,7 @@ contextBridge.exposeInMainWorld('kbAPI', {
   saveGraph(graph) { return ipcRenderer.invoke('kb:save-graph', graph); },
   doc(uid) { return ipcRenderer.invoke('kb:doc', uid); },
   typeView(name) { return ipcRenderer.invoke('kb:typeview', name); },
+  fetchGuide(url) { return ipcRenderer.invoke('kb:fetch-guide', url); },
   openExternal(url) { return ipcRenderer.invoke('kb:open-external', url); }
 });
 

@@ -29,3 +29,8 @@ kb/graph.json.gz.bak-*
 .strat.js
 .trainers-list.json
 .wikitest.py
+
+# 临时/调试产物（不入库）
+tmp-*
+guide-fetch.js
+tmp-body.html

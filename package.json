@@ -14,7 +14,8 @@
     "sync:kb": "node scripts/sync-kb.js",
     "sync:kb:fast": "node scripts/sync-kb.js --skip-rebuild",
     "merge:graph": "node scripts/merge-dup-nodes.js",
-    "test:qa": "node scripts/qa-batch.js"
+    "test:qa": "node scripts/qa-batch.js",
+    "deploy:prep": "npm run build:king && npm run sync:kb"
   },
   "devDependencies": {
     "electron": "^31.0.0",

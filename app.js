@@ -507,6 +507,20 @@ function toolsSubClose() {
   if (tl) tl.classList.remove('open');
 }
 
+// 「五地区攻略」子菜单展开/收起（仅折叠展开，不切换主视图）
+function guidesSubOpen() {
+  const sub = $('#guidesSubmenu');
+  if (sub) sub.classList.remove('hidden');
+  const gl = document.querySelector('.side-link[data-view="guides"]');
+  if (gl) gl.classList.add('open');
+}
+function guidesSubClose() {
+  const sub = $('#guidesSubmenu');
+  if (sub) sub.classList.add('hidden');
+  const gl = document.querySelector('.side-link[data-view="guides"]');
+  if (gl) gl.classList.remove('open');
+}
+
 // 「文档」子菜单展开/收起（并同步左侧箭头状态），与「工具」交互一致。
 function docsSubOpen() {
   const sub = $('#docsSubmenu');
@@ -528,12 +542,15 @@ function switchView(view) {
   $('#kbView').classList.toggle('hidden', view !== 'kb');
   $('#docsView').classList.toggle('hidden', view !== 'docs');
   $('#toolsView').classList.toggle('hidden', view !== 'tools');
+  $('#guidesView').classList.toggle('hidden', view !== 'guides');
   // 「工具」下方子选项列表：进入工具时展开，切到其它视图时收起
   if (view === 'tools') toolsSubOpen(); else toolsSubClose();
   // 「文档」与「工具」一致
   if (view === 'docs') docsSubOpen(); else docsSubClose();
   // 「赤红」与工具一致：进入主视图展开子选项，切走收起
   if (view === 'main') redSubOpen(); else redSubClose();
+  // 「五地区攻略」与工具一致：进入展开子选项，切走收起
+  if (view === 'guides') guidesSubOpen(); else guidesSubClose();
   if (view === 'king' && !kingRendered) {
     kingRendered = true;
     renderKing();
@@ -549,6 +566,9 @@ function switchView(view) {
   if (view === 'tools' && !toolsRendered) {
     toolsRendered = true;
     renderTools();
+  }
+  if (view === 'guides' && !guidesRendered) {
+    initGuides();
   }
 }
 
@@ -669,6 +689,13 @@ document.addEventListener('keydown', (event) => { if (event.key === 'Escape') { 
 document.querySelectorAll('.side-link').forEach((link) => {
   link.onclick = () => {
     const view = link.dataset.view;
+    if (view === 'guides') {
+      // 已在当前视图再点一次 → 收起子选项；否则进入该视图并展开（与「工具」一致）
+      const alreadyOpen = !$('#guidesSubmenu').classList.contains('hidden');
+      switchView('guides');
+      if (alreadyOpen) guidesSubClose(); else guidesSubOpen();
+      return;
+    }
     if (view === 'tools' || view === 'main' || view === 'docs') {
       // 已在当前视图再点一次 → 收起子选项；否则进入该视图并展开（「赤红」「文档」「工具」一致）
       const subId = view === 'tools' ? 'toolsSubmenu' : (view === 'docs' ? 'docsSubmenu' : 'redSubmenu');
@@ -683,6 +710,146 @@ document.querySelectorAll('.side-link').forEach((link) => {
       switchView(view);
     }
   };
+});
+document.querySelectorAll('#guidesSubmenu .side-sub').forEach((button, i) => {
+  button.onclick = () => { switchView('guides'); selectGuideTab(i); };
+});
+
+// ===================== 五地区攻略：右侧视图（全部爬取 + 标签切换） =====================
+// 进入「五地区攻略」视图时并行抓取全部论坛主题，内容缓存在主进程（10 分钟内），切换标签秒开。
+const GUIDE_ITEMS = Array.from(document.querySelectorAll('#guidesSubmenu .side-sub')).map((b) => ({
+  label: b.textContent.trim(),
+  url: b.dataset.guideUrl
+}));
+let guideDocs = [];        // 每篇状态：{ status: loading|ok|error, html, title, url, cached, msg }
+let activeGuideTab = 0;
+let guidesRendered = false;
+
+function selectGuideTab(i) {
+  if (i < 0 || i >= GUIDE_ITEMS.length) return;
+  activeGuideTab = i;
+  document.querySelectorAll('#guideTabBar .dex-tab').forEach((b, idx) => b.classList.toggle('active', idx === i));
+  renderGuideContent(i);
+}
+
+function renderGuideContent(i) {
+  const shell = $('#guidesDoc');
+  const item = GUIDE_ITEMS[i];
+  const d = guideDocs[i];
+  if (!d || d.status === 'loading') {
+    shell.innerHTML = '<div class="guide-state"><div class="guide-spinner"></div><span>正在抓取《' + esc(item.label) + '》…</span></div>';
+    $('#guidesSource').textContent = '';
+    return;
+  }
+  if (d.status === 'error') {
+    const openBtn = window.kbAPI && window.kbAPI.openExternal
+      ? '<button class="admin-btn ghost" onclick="window.kbAPI.openExternal(\'' + String(item.url).replace(/\\/g, '\\\\').replace(/'/g, "\\'") + '\')">在浏览器打开</button>'
+      : '';
+    shell.innerHTML = '<div class="guide-state guide-error"><span>《' + esc(item.label) + '》抓取失败：' + esc(d.msg || '未知错误') + '</span><div class="guide-actions"><button class="admin-btn" onclick="retryGuide(' + i + ')">重试</button>' + openBtn + '</div></div>';
+    $('#guidesSource').textContent = '';
+    return;
+  }
+  const posts = d.posts || [];
+  let html = '';
+  posts.forEach((p, idx) => {
+    const num = idx + 1;
+    const meta = '第 ' + num + ' 楼' + (p.author ? ' · ' + esc(p.author) : '') + (p.date ? ' · ' + esc(p.date) : '');
+    if (idx === 0) {
+      // 首帖（楼主完整攻略）默认展开
+      html += '<section class="g-post g-post--op"><div class="g-post-meta">' + meta + '</div><div class="g-post-op-body"><div class="guide-doc">' + p.html + '</div></div></section>';
+    } else {
+      // 评论楼层默认折叠，点击展开（评论区也是攻略正文的延续）
+      html += '<section class="g-post g-post--reply"><button type="button" class="g-post-head"><span class="g-post-title">评论补充</span><span class="g-post-sub">' + meta + '</span><i class="g-arr">▸</i></button><div class="g-post-body"><div class="guide-doc">' + p.html + '</div></div></section>';
+    }
+  });
+  shell.innerHTML = html;
+  $('#guidesTitle').textContent = d.title || item.label;
+  $('#guidesSource').textContent = '共 ' + posts.length + ' 楼 · 来源：' + d.url + (d.cached ? ' · 已缓存' : ' · 实时抓取');
+}
+
+async function retryGuide(i) {
+  guideDocs[i] = { status: 'loading' };
+  renderGuideContent(i);
+  await fetchAllGuides([i], false);
+  renderGuideContent(i);
+  updateGuidesStats();
+}
+
+// 并行抓取指定索引（全部抓取时 indexes 为 null），woker 并发限制 2，防止论坛限速。
+async function fetchAllGuides(indexes, force) {
+  const targets = indexes || GUIDE_ITEMS.map((_, i) => i);
+  let cursor = 0;
+  const pool = [];
+  const worker = async (w) => {
+    while (cursor < targets.length) {
+      const i = targets[cursor++];
+      const item = GUIDE_ITEMS[i];
+      guideDocs[i] = { status: 'loading' };
+      if (i === activeGuideTab) renderGuideContent(i);
+      try {
+        const r = await window.kbAPI.fetchGuide(item.url, force);
+        if (r && r.ok) guideDocs[i] = { status: 'ok', posts: (r.posts || []).map((p) => ({ author: p.author || '', date: p.date || '', html: p.html || '' })), title: r.title || item.label, url: r.url, cached: !!r.cached };
+        else guideDocs[i] = { status: 'error', msg: (r && r.error) || '抓取失败' };
+      } catch (err) {
+        guideDocs[i] = { status: 'error', msg: String(err && err.message ? err.message : err) };
+      }
+      if (i === activeGuideTab) { renderGuideContent(i); updateGuidesStats(); }
+    }
+  };
+  const n = Math.min(2, targets.length || 1);
+  for (let w = 0; w < n; w++) pool.push(worker(w));
+  await Promise.all(pool);
+}
+
+async function initGuides() {
+  guidesRendered = true;
+  const bar = $('#guideTabBar');
+  bar.innerHTML = '';
+  GUIDE_ITEMS.forEach((g, i) => {
+    const b = document.createElement('button');
+    b.className = 'dex-tab' + (i === activeGuideTab ? ' active' : '');
+    b.dataset.index = String(i);
+    b.textContent = g.label;
+    b.onclick = () => selectGuideTab(i);
+    bar.appendChild(b);
+  });
+  guideDocs = GUIDE_ITEMS.map(() => ({ status: 'loading' }));
+  activeGuideTab = 0;
+  renderGuideContent(0);
+  updateGuidesStats();
+  await fetchAllGuides(null, false);
+  updateGuidesStats();
+}
+
+function updateGuidesStats() {
+  const ok = guideDocs.filter((d) => d && d.status === 'ok').length;
+  const err = guideDocs.filter((d) => d && d.status === 'error').length;
+  const total = GUIDE_ITEMS.length;
+  $('#guidesStats').textContent = (ok + err) >= total
+    ? (ok + '/' + total + ' 篇已抓取' + (err ? '（' + err + ' 篇失败）' : ''))
+    : '正在抓取 ' + (ok + err) + '/' + total + '…';
+}
+
+$('#guidesRefreshBtn').onclick = () => { updateGuidesStats(); fetchAllGuides(null, true); };
+// 正文内链接：拦截默认行为，经系统浏览器打开，避免新开空 Electron 窗口
+$('#guidesDoc').addEventListener('click', (event) => {
+  // 评论楼层折叠/展开
+  const head = event.target.closest('.g-post-head');
+  if (head) {
+    head.parentElement.classList.toggle('g-post--open');
+    return;
+  }
+  // 论坛折叠块（ipsSpoiler 转换的 .g-spoiler）展开/收起
+  const sp = event.target.closest('.g-spoiler-btn');
+  if (sp) {
+    sp.parentElement.classList.toggle('open');
+    return;
+  }
+  const a = event.target.closest('a[href]');
+  if (a && window.kbAPI && window.kbAPI.openExternal) {
+    event.preventDefault();
+    window.kbAPI.openExternal(a.href);
+  }
 });
 document.querySelectorAll('#mainView .dex-tab').forEach((button) => { button.onclick = () => switchDexTab(button.dataset.dextab); });
 $('#searchInput').oninput = debounceInput((value) => { query = value; render(); });
@@ -1299,9 +1466,9 @@ function renderTools() {
   switchToolTab('tm');
 }
 
-// ---- 文档（左侧「文档」菜单：README 项目说明 + 架构文档 知识图谱引擎）----
+// ---- 文档（左侧「文档」菜单：README / 知识图谱引擎 / 系统架构 / 开发指南 / 数据模型）----
 let docsRendered = false;
-const docsMarkdown = { readme: null, arch: null };
+const docsMarkdown = { readme: null, arch: null, arch2: null, dev: null, data: null };
 // markdown 行内渲染：转义 + 粗体 / 行内代码 / 外链
 function mdInline(s) {
   return esc(s)
@@ -1356,7 +1523,8 @@ function kbDocMd(text) {
 function switchDocTab(name) {
   document.querySelectorAll('#docsView .dex-tab').forEach((b) => b.classList.toggle('active', b.dataset.doctab === name));
   document.querySelectorAll('#docsSubmenu .side-sub').forEach((b) => b.classList.toggle('active', b.dataset.doctab === name));
-  $('#docsViewTitle').textContent = name === 'arch' ? '架构文档 · 知识图谱引擎' : '项目说明（README）';
+  const DOC_TITLES = { readme: '项目说明（README）', arch: '知识图谱引擎', arch2: '系统架构', dev: '开发指南', data: '数据模型' };
+  $('#docsViewTitle').textContent = DOC_TITLES[name] || '项目说明（README）';
   const shell = $('#docsShell');
   if (!shell) return;
   if (!window.docAPI) { shell.innerHTML = '<p class="view-tip">文档需在桌面版（Electron）中查看。</p>'; return; }
@@ -1368,10 +1536,17 @@ function switchDocTab(name) {
 async function renderDocs() {
   if (!window.docAPI) { switchDocTab('readme'); return; }
   try {
-    const [r, a] = await Promise.all([window.docAPI.readDoc('readme'), window.docAPI.readDoc('arch')]);
+    const [r, a, a2, d, dt] = await Promise.all([
+      window.docAPI.readDoc('readme'), window.docAPI.readDoc('arch'),
+      window.docAPI.readDoc('arch2'), window.docAPI.readDoc('dev'), window.docAPI.readDoc('data')
+    ]);
     docsMarkdown.readme = r && r.ok ? r.md : '';
     docsMarkdown.arch = a && a.ok ? a.md : '';
-    if (r && r.ok && a && a.ok) $('#docsStats').textContent = '已加载 2 篇文档';
+    docsMarkdown.arch2 = a2 && a2.ok ? a2.md : '';
+    docsMarkdown.dev = d && d.ok ? d.md : '';
+    docsMarkdown.data = dt && dt.ok ? dt.md : '';
+    const _loaded = [r, a, a2, d, dt].filter((x) => x && x.ok).length;
+    $('#docsStats').textContent = '已加载 ' + _loaded + ' 篇文档';
   } catch (err) { /* 保持空态 */ }
   switchDocTab('readme');
 }
