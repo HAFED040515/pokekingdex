@@ -27,3 +27,5 @@ jobs:
           path: .          # 仓库根即 PokeKingDex；若仓库根是上层，改成 ./PokeKingDex
       - uses: actions/deploy-pages@v4
         id: deployment
+        with:
+          enablement: true   # 仓库未开 Pages 时，首次运行自动开启（无需手动去设置页）
