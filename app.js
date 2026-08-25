@@ -719,7 +719,8 @@ document.querySelectorAll('#guidesSubmenu .side-sub').forEach((button, i) => {
 // 进入「五地区攻略」视图时并行抓取全部论坛主题，内容缓存在主进程（10 分钟内），切换标签秒开。
 const GUIDE_ITEMS = Array.from(document.querySelectorAll('#guidesSubmenu .side-sub')).map((b) => ({
   label: b.textContent.trim(),
-  url: b.dataset.guideUrl
+  url: b.dataset.guideUrl,
+  limit: b.dataset.guideLimit || ''
 }));
 let guideDocs = [];        // 每篇状态：{ status: loading|ok|error, html, title, url, cached, msg }
 let activeGuideTab = 0;
@@ -753,14 +754,10 @@ function renderGuideContent(i) {
   let html = '';
   posts.forEach((p, idx) => {
     const num = idx + 1;
-    const meta = '第 ' + num + ' 楼' + (p.author ? ' · ' + esc(p.author) : '') + (p.date ? ' · ' + esc(p.date) : '');
-    if (idx === 0) {
-      // 首帖（楼主完整攻略）默认展开
-      html += '<section class="g-post g-post--op"><div class="g-post-meta">' + meta + '</div><div class="g-post-op-body"><div class="guide-doc">' + p.html + '</div></div></section>';
-    } else {
-      // 评论楼层默认折叠，点击展开（评论区也是攻略正文的延续）
-      html += '<section class="g-post g-post--reply"><button type="button" class="g-post-head"><span class="g-post-title">评论补充</span><span class="g-post-sub">' + meta + '</span><i class="g-arr">▸</i></button><div class="g-post-body"><div class="guide-doc">' + p.html + '</div></div></section>';
-    }
+    const tag = idx === 0 ? '楼主攻略' : '评论补充';
+    const meta = tag + ' · 第 ' + num + ' 楼' + (p.author ? ' · ' + esc(p.author) : '') + (p.date ? ' · ' + esc(p.date) : '');
+    // 所有楼层统一直接展开：评论区是正文放不下而延续的部分，与正文是一个整体
+    html += '<section class="g-post g-post--op"><div class="g-post-meta">' + meta + '</div><div class="g-post-op-body"><div class="guide-doc">' + p.html + '</div></div></section>';
   });
   shell.innerHTML = html;
   $('#guidesTitle').textContent = d.title || item.label;
@@ -787,7 +784,7 @@ async function fetchAllGuides(indexes, force) {
       guideDocs[i] = { status: 'loading' };
       if (i === activeGuideTab) renderGuideContent(i);
       try {
-        const r = await window.kbAPI.fetchGuide(item.url, force);
+        const r = await window.kbAPI.fetchGuide(item.url, force, item.limit);
         if (r && r.ok) guideDocs[i] = { status: 'ok', posts: (r.posts || []).map((p) => ({ author: p.author || '', date: p.date || '', html: p.html || '' })), title: r.title || item.label, url: r.url, cached: !!r.cached };
         else guideDocs[i] = { status: 'error', msg: (r && r.error) || '抓取失败' };
       } catch (err) {
@@ -833,12 +830,6 @@ function updateGuidesStats() {
 $('#guidesRefreshBtn').onclick = () => { updateGuidesStats(); fetchAllGuides(null, true); };
 // 正文内链接：拦截默认行为，经系统浏览器打开，避免新开空 Electron 窗口
 $('#guidesDoc').addEventListener('click', (event) => {
-  // 评论楼层折叠/展开
-  const head = event.target.closest('.g-post-head');
-  if (head) {
-    head.parentElement.classList.toggle('g-post--open');
-    return;
-  }
   // 论坛折叠块（ipsSpoiler 转换的 .g-spoiler）展开/收起
   const sp = event.target.closest('.g-spoiler-btn');
   if (sp) {
@@ -1527,27 +1518,40 @@ function switchDocTab(name) {
   $('#docsViewTitle').textContent = DOC_TITLES[name] || '项目说明（README）';
   const shell = $('#docsShell');
   if (!shell) return;
-  if (!window.docAPI) { shell.innerHTML = '<p class="view-tip">文档需在桌面版（Electron）中查看。</p>'; return; }
   const md = docsMarkdown[name];
-  shell.innerHTML = md == null
-    ? '<div class="kb-loading"><span></span> 加载文档…</div>'
-    : '<div class="md-body">' + (md === '' ? '<p>（文档内容为空）</p>' : kbDocMd(md)) + '</div>';
+  if (md == null) {
+    shell.innerHTML = '<div class="kb-loading"><span></span> 加载文档…</div>';
+    return;
+  }
+  shell.innerHTML = '<div class="md-body">' + (md === '' ? '<p>（文档内容为空或加载失败）</p>' : kbDocMd(md)) + '</div>';
+}
+// 文档文件名映射（网页/PWA/手机下用 fetch 直接读同源静态文件；桌面版走 Electron 的 docAPI）
+const DOC_FILES = {
+  readme: 'README.md',
+  arch: 'docs/知识图谱引擎.md',
+  arch2: 'docs/ARCHITECTURE.md',
+  dev: 'docs/DEVELOPMENT.md',
+  data: 'docs/DATA-MODEL.md'
+};
+async function loadDoc(name) {
+  if (window.docAPI && window.docAPI.readDoc) {
+    const r = await window.docAPI.readDoc(name);
+    return (r && r.ok) ? r.md : '';
+  }
+  try {
+    const resp = await fetch(encodeURI(DOC_FILES[name] || (name + '.md')), { cache: 'no-cache' });
+    return resp.ok ? await resp.text() : '';
+  } catch (e) { return ''; }
 }
 async function renderDocs() {
-  if (!window.docAPI) { switchDocTab('readme'); return; }
-  try {
-    const [r, a, a2, d, dt] = await Promise.all([
-      window.docAPI.readDoc('readme'), window.docAPI.readDoc('arch'),
-      window.docAPI.readDoc('arch2'), window.docAPI.readDoc('dev'), window.docAPI.readDoc('data')
-    ]);
-    docsMarkdown.readme = r && r.ok ? r.md : '';
-    docsMarkdown.arch = a && a.ok ? a.md : '';
-    docsMarkdown.arch2 = a2 && a2.ok ? a2.md : '';
-    docsMarkdown.dev = d && d.ok ? d.md : '';
-    docsMarkdown.data = dt && dt.ok ? dt.md : '';
-    const _loaded = [r, a, a2, d, dt].filter((x) => x && x.ok).length;
-    $('#docsStats').textContent = '已加载 ' + _loaded + ' 篇文档';
-  } catch (err) { /* 保持空态 */ }
+  const names = ['readme', 'arch', 'arch2', 'dev', 'data'];
+  let loaded = 0;
+  await Promise.all(names.map(async (n) => {
+    const md = await loadDoc(n);
+    docsMarkdown[n] = md;
+    if (md) loaded++;
+  }));
+  $('#docsStats').textContent = '已加载 ' + loaded + ' 篇文档';
   switchDocTab('readme');
 }
 
