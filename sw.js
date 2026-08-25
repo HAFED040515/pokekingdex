@@ -1,10 +1,17 @@
 // 网络优先策略：在线时始终获取最新资源并写入缓存，离线时回退到缓存。
-const CACHE_NAME = 'pokeking-dex-v6';
-const KING_IMAGES = ['./images/king/lorelei-gen3.png', './images/king/bruno.png', './images/king/agatha-gen3.png', './images/king/lance.png', './images/king/blue-gen3.png', './images/king/will.png', './images/king/koga.png', './images/king/karen.png', './images/king/sidney.png', './images/king/phoebe-gen3.png', './images/king/glacia.png', './images/king/drake-gen3.png', './images/king/wallace.png', './images/king/shauntal.png', './images/king/grimsley.png', './images/king/caitlin.png', './images/king/marshal.png', './images/king/alder.png', './images/king/aaron.png', './images/king/bertha.png', './images/king/flint.png', './images/king/lucian.png', './images/king/cynthia-gen4.png'];
-const ASSETS = ['./', './index.html', './styles.css', './app.js', './pokemon-data.js', './all-pokemon-data.js', './evolution-data.js', './king-data.js', './tools-data.js', './manifest.json', './images/area/kanto.png', './images/area/johto.png', './images/area/hoenn.png', './images/area/sinnoh.png', './images/area/unova.png'].concat(KING_IMAGES);
+const CACHE_NAME = 'pokeking-dex-v7';
+// 只预缓存核心壳（轻量、安装快且稳定）；天王/地区大图改由 fetch 处理在首次使用时按需缓存。
+const ASSETS = ['./', './index.html', './styles.css', './app.js', './pokemon-data.js', './all-pokemon-data.js', './evolution-data.js', './king-data.js', './tools-data.js', './manifest.json'];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)));
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE_NAME);
+    // 逐个预缓存：单个资源失败（如地区大图偶尔超时 404）不再导致整个 SW 安装失败，
+    // 否则页面无法被 SW 接管，Chrome 会拒绝安装 PWA（报“无法安装此应用”）。
+    await Promise.all(ASSETS.map((url) =>
+      cache.add(url).catch((err) => console.warn('[SW] 预缓存跳过:', url, err))
+    ));
+  })());
   self.skipWaiting();
 });
 
